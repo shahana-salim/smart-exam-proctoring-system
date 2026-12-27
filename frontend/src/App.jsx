@@ -1,101 +1,54 @@
+import { useEffect, useState } from 'react'
+import Home from './pages/Home'
+import Login from './pages/Login'
+import AdminDashboard from './pages/dashboards/AdminDashboard'
+import ExaminerDashboard from './pages/dashboards/ExaminerDashboard'
+import CandidateDashboard from './pages/dashboards/CandidateDashboard'
+import { api, logout } from './api'
+import './App.css'
 
-import { useEffect, useState } from 'react';
+const dashboards = { ADMIN: AdminDashboard, EXAMINER: ExaminerDashboard, CANDIDATE: CandidateDashboard }
 
-import Login from './pages/Login';
-import Register from './pages/Register';
-
-import AdminDashboard from './pages/dashboards/AdminDashboard';
-import ExaminerDashboard from './pages/dashboards/ExaminerDashboard';
-import CandidateDashboard from './pages/dashboards/CandidateDashboard';
-
-import './App.css';
-
-function App() {
-  const [page, setPage] = useState('login');
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  const loadProfile = async () => {
-    const token = localStorage.getItem('access');
-
-    if (!token) {
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const response = await fetch(
-        'http://127.0.0.1:8000/api/auth/profile/',
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error('Authentication failed');
-      }
-
-      const data = await response.json();
-      setUser(data);
-      setPage('dashboard');
-    } catch {
-      localStorage.removeItem('access');
-      localStorage.removeItem('refresh');
-      setUser(null);
-      setPage('login');
-    } finally {
-      setLoading(false);
-    }
-  };
+export default function App() {
+  const [role, setRole] = useState(null)
+  const [user, setUser] = useState(null)
+  const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    loadProfile();
-  }, []);
+    if (!loading) return
+    const controller = new AbortController()
+    const { signal } = controller
+    api('auth/profile/', { signal })
+      .then(profile => {
+        if (!signal.aborted && profile.role === role) setUser(profile)
+      })
+      .catch(error => {
+        if (!signal.aborted && error.status === 401) logout()
+      })
+      .finally(() => {
+        if (!signal.aborted) setLoading(false)
+      })
+    return () => controller.abort()
+  }, [loading, role])
 
-  const handleLoginSuccess = async () => {
-    setLoading(true);
-    await loadProfile();
-  };
-
-  const handleLogout = () => {
-    localStorage.removeItem('access');
-    localStorage.removeItem('refresh');
-    setUser(null);
-    setPage('login');
-  };
-
-  if (loading) {
-    return <div className="dashboard">Loading...</div>;
+  function home() {
+    setRole(null)
+    setUser(null)
+    window.scrollTo(0, 0)
   }
 
-  if (page === 'register') {
-    return <Register onLoginClick={() => setPage('login')} />;
+  if (!role) return <Home onLogin={selection => {
+    window.scrollTo(0, 0)
+    setRole(selection)
+    setLoading(Boolean(localStorage.getItem('access')))
+  }} />
+  if (loading) return <p role="status">Opening your dashboard...</p>
+  if (user) {
+    const Dashboard = dashboards[user.role]
+    return <Dashboard user={user} onLogout={() => { logout(); home() }} />
   }
-
-  if (user && page === 'dashboard') {
-    switch (user.role) {
-      case 'ADMIN':
-        return <AdminDashboard user={user} onLogout={handleLogout} />;
-
-      case 'EXAMINER':
-        return <ExaminerDashboard user={user} onLogout={handleLogout} />;
-
-      case 'CANDIDATE':
-        return <CandidateDashboard user={user} onLogout={handleLogout} />;
-
-      default:
-        return <div>Invalid user role.</div>;
-    }
-  }
-
-  return (
-    <Login
-      onRegisterClick={() => setPage('register')}
-      onLoginSuccess={handleLoginSuccess}
-    />
-  );
+  return <>
+    <button className="back" onClick={home}>&larr; Home</button>
+    <Login role={role} onLoginSuccess={() => setLoading(true)} />
+  </>
 }
-
-export default App;

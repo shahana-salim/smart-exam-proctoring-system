@@ -1,30 +1,13 @@
+import Dashboard from './Dashboard';
 
-function CandidateDashboard({ user, onLogout }) {
-  return (
-    <div className="dashboard">
-      <h1>Candidate Dashboard</h1>
-      <p>Welcome, {user.username}</p>
+const sections = [
+  ['calendar', 'Available exams', 'Exam assignments are not available yet.', 'Assigned exams will appear here with their start time and duration.'],
+  ['clock', 'Exam history', 'Exam history is not available yet.', 'This section will list your submitted attempts.'],
+  ['chart', 'My results', 'Results are not available yet.', 'Published scores will appear here once result reporting is connected.'],
+];
 
-      <div className="dashboard-grid">
-        <div className="dashboard-card">
-          <h3>Available Examinations</h3>
-          <p>View examinations assigned to you.</p>
-        </div>
-
-        <div className="dashboard-card">
-          <h3>My Examinations</h3>
-          <p>View your examination history.</p>
-        </div>
-
-        <div className="dashboard-card">
-          <h3>My Results</h3>
-          <p>View your examination results.</p>
-        </div>
-      </div>
-
-      <button onClick={onLogout}>Logout</button>
-    </div>
-  );
+export default function CandidateDashboard(props) {
+  return <Dashboard {...props} title="Candidate" sections={sections}
+    checklist="Before your exam"
+    tasks={['Charge your laptop', 'Check your internet connection', 'Find a quiet, well-lit space', 'Close unrelated tabs']} />;
 }
-
-export default CandidateDashboard;

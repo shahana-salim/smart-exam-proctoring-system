@@ -1,35 +1,15 @@
+import Dashboard from './Dashboard';
 
-function ExaminerDashboard({ user, onLogout }) {
-  return (
-    <div className="dashboard">
-      <h1>Examiner Dashboard</h1>
-      <p>Welcome, {user.username}</p>
+const sections = [
+  ['calendar', 'Examinations', 'Exam management is not available yet.', 'This section will contain your drafts and scheduled examinations.'],
+  ['book', 'Question bank', 'Question management is not available yet.', 'This section will let you organise questions by examination.'],
+  ['users', 'Candidates', 'Candidate assignments are not available yet.', 'Class lists and exam enrolments will appear here.'],
+  ['shield', 'Proctoring reviews', 'Incident review is not available yet.', 'Examiners will review flagged events in context before recording a decision.'],
+  ['chart', 'Reports', 'Reports are not available yet.', 'Exam results and session summaries will appear here.'],
+];
 
-      <div className="dashboard-grid">
-        <div className="dashboard-card">
-          <h3>Manage Examinations</h3>
-          <p>Create and manage examinations.</p>
-        </div>
-
-        <div className="dashboard-card">
-          <h3>Manage Questions</h3>
-          <p>Add and organise examination questions.</p>
-        </div>
-
-        <div className="dashboard-card">
-          <h3>Proctoring Reviews</h3>
-          <p>Review suspicious activities during examinations.</p>
-        </div>
-
-        <div className="dashboard-card">
-          <h3>Reports</h3>
-          <p>View examination and candidate reports.</p>
-        </div>
-      </div>
-
-      <button onClick={onLogout}>Logout</button>
-    </div>
-  );
+export default function ExaminerDashboard(props) {
+  return <Dashboard {...props} title="Examiner" sections={sections}
+    checklist="Exam planning"
+    tasks={['Choose a date and duration', 'Prepare questions and marks', 'Confirm the candidate list', 'Draft exam instructions']} />;
 }
-
-export default ExaminerDashboard;

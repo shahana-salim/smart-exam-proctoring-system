@@ -217,3 +217,18 @@
   border-radius: 6px;
   cursor: pointer;
 }
+body { background: #f3f6fc; color: #243556; font: 16px/1.5 system-ui; }
+h1 { font-size: clamp(26px,4vw,38px); line-height: 1.2; }
+.auth-container { display: grid; place-items: center; min-height: 100svh; }
+.auth-card {
+  box-sizing: border-box; width: min(420px,92vw); padding: 32px;
+  margin: 24px auto; display: grid; gap: 16px; background: white;
+  border: 1px solid #dce4f0; border-radius: 16px; box-shadow: 0 10px 36px #172d5710;
+}
+.auth-card input, .auth-card button {
+  font: inherit; border: 1px solid #acbbd2; border-radius: 7px; padding: 12px; min-width: 0;
+}
+.auth-card button { background: #3157c8; color: white; cursor: pointer; }
+.auth-card span { color: #244cbf; cursor: pointer; text-decoration: underline; }
+.auth-card h1, .auth-card h2 { margin: 0; font-weight: 650; }
+.message { color: #243556; background: #edf3ff; padding: 10px; }

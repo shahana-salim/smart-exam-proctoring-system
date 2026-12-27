@@ -1,0 +1,36 @@
+.operator { text-align: left; color: #153450; overflow-wrap: anywhere; background: #f3f7fa; min-height: 100vh; }
+.operator header, .operator .tools, .operator article, .operator nav {
+  display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+}
+.operator header { background: #102f4c; color: white; padding: 18px 5%; }
+.operator header strong, .operator article > div, .operator .tools h2 { margin-right: auto; }
+.operator main { padding: 44px 5%; }
+.operator small { color: #06746e; font-weight: 700; letter-spacing: 2px; }
+.operator h1 { margin: 10px 0 26px; color: inherit; }
+.operator h2 { font-size: 21px; margin-bottom: 0; color: inherit; font-weight: 650; }
+.operator button {
+  padding: 11px 16px; background: #08726c; color: white; border: 0; border-radius: 8px;
+  font: 600 14px system-ui; cursor: pointer;
+}
+.operator button.plain, .operator nav button:not([aria-current]) {
+  background: white; color: #214863; box-shadow: inset 0 0 0 1px #cddbe4;
+}
+.operator button:hover { filter: brightness(.94); }
+.operator nav { border-bottom: 1px solid #d5dfe9; padding-bottom: 18px; margin-bottom: 26px; }
+.operator article, .operator .panel {
+  padding: 22px; margin-top: 14px; border: 1px solid #dde7ed; background: white; border-radius: 14px;
+}
+.operator p { margin-top: 6px; color: #49637a; white-space: pre-line; }
+.operator .active, .operator .inactive { font-size: 14px; border-radius: 16px; padding: 4px 12px; background: #d9f5ef; color: #065952; }
+.operator .inactive, .operator [role=alert] { color: #913b1c; background: #ffeddf; }
+.operator [role=alert] { padding: 12px; margin-bottom: 16px; }
+.operator form, .operator .panel { display: grid; gap: 15px; max-width: 560px; }
+.operator label { display: grid; gap: 5px; font-size: 14px; font-weight: 600; }
+.operator input, .operator select { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; padding: 12px; border: 1px solid #bccdda; border-radius: 7px; }
+.operator code { background: #eef6fa; color: #103557; display: block; padding: 12px; }
+@media(max-width: 540px) {
+  .operator nav { gap: 5px; }
+  .operator button { padding: 10px 8px; font-size: 13px; }
+  .operator article > div { width: 100%; }
+  .operator form, .operator label { min-width: 0; }
+}
