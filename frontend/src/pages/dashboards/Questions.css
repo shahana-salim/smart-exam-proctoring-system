@@ -1,0 +1,29 @@
+.questions .question-stats {
+  display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 16px 0;
+  background: #f1f5ff; border-radius: 12px; padding: 16px; color: #465e81;
+}
+.question-stats b { color: #193975; margin-left: 6px; font-size: 17px; }
+.questions .marks-note { color: #825016; font-size: 14px; }
+.questions .question-card { display: block; padding: 20px 0 0; }
+.questions h3, .questions li, .questions .explanation, .questions .choice span { white-space: pre-wrap; }
+.questions h3 { font-size: 17px; margin: 12px 0; }
+.questions li { padding: 4px 0; }
+.questions select {
+  padding: 10px; border-radius: 8px; font: 16px system-ui; color: #1b3156;
+  background: white; border: 1px solid #b8c9df; width: 100%; min-width: 0;
+}
+.questions .choice { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.questions label.choice { padding: 12px; border: 1px solid #dbe5ef; border-radius: 10px; }
+.questions label.choice:has(:checked) { background: #edf3ff; border-color: #3157c8; }
+.questions .choice input[type=radio], .questions .choice input[type=checkbox] {
+  width: 19px; height: 19px; padding: 0; cursor: pointer; flex: none;
+}
+.questions .choice input[type=text] { flex: 1; }
+.questions .choice button { font-size: 20px; padding: 7px 13px; }
+.questions .explanation { border-left: 3px solid #8ca6d8; padding-left: 12px; }
+.questions .draft-bar { margin-bottom: 18px; }
+@media(max-width: 540px) {
+  .questions .draft-bar { gap: 7px; }
+  .questions .draft-bar button { font-size: 13px; }
+  .questions .question-stats { gap: 8px 16px; padding: 12px; }
+}

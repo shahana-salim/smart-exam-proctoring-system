@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react'
+import MarksInput from './MarksInput'
+import { displayMarks, marksHint, validMarks } from './marks'
+import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../api'
 import './Examinations.css'
+import Questions from './Questions'
 
 const path = 'examinations/'
 const settings = {
@@ -26,6 +29,7 @@ function DraftForm({ exam, save, cancel, busy, error }) {
   function submit(event) {
     event.preventDefault()
     const data = Object.fromEntries(new FormData(event.currentTarget))
+    if (!validMarks(data.pass_marks)) return setWarning(marksHint)
     const start = new Date(data.start_time)
     const end = new Date(data.end_time)
     if (start <= new Date()) return setWarning('Choose a future start time.')
@@ -59,7 +63,7 @@ function DraftForm({ exam, save, cancel, busy, error }) {
         <label>Start date and time<input type="datetime-local" name="start_time" required defaultValue={localInput(exam.start_time)} /></label>
         <label>End date and time<input type="datetime-local" name="end_time" required defaultValue={localInput(exam.end_time)} /></label>
         <label>Duration (minutes)<input type="number" name="duration_minutes" min="1" required defaultValue={exam.duration_minutes} /></label>
-        <label>Pass marks<input type="number" name="pass_marks" min="0.01" step="0.01" max="999999.99" required defaultValue={exam.pass_marks} /></label>
+        <MarksInput label="Pass marks" name="pass_marks" initial={exam.pass_marks} />
       </div>
     </fieldset>
     <fieldset disabled={busy}>
@@ -92,7 +96,11 @@ function Summary({ exam }) {
       <dt>Proposed window ({zone})</dt>
       <dd>{formatDate(exam.start_time)} &ndash; {formatDate(exam.end_time)}</dd>
       <dt>Duration</dt><dd>{exam.duration_minutes} minutes</dd>
-      <dt>Pass marks</dt><dd>{exam.pass_marks}</dd>
+      <dt>Question count</dt><dd>{exam.question_count}</dd>
+      <dt>Total marks</dt><dd>{displayMarks(exam.total_marks)}</dd>
+      <dt>Pass marks</dt><dd>{displayMarks(exam.pass_marks)}
+        {!validMarks(exam.pass_marks) && <span className="invalid-mark"> &middot; Edit draft to correct pass marks</span>}
+      </dd>
       <dt>Configuration preferences (inactive)</dt><dd>{selected.join(', ') || 'None selected'}</dd>
     </dl>
   </>
@@ -102,6 +110,7 @@ export default function Examinations({ overview, institution, onManage }) {
   const [list, setList] = useState(null)
   const [exam, setExam] = useState(null)
   const [editing, setEditing] = useState(false)
+  const [questions, setQuestions] = useState(false)
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -143,6 +152,16 @@ export default function Examinations({ overview, institution, onManage }) {
     }
   }
 
+  const refreshExam = useCallback(updated => {
+    setExam(updated)
+    setList(items => [updated, ...items.filter(item => item.id !== updated.id)])
+  }, [])
+
+  if (questions) return <Questions exam={exam} onRefresh={refreshExam} onBack={() => {
+    setQuestions(false)
+    window.scrollTo(0, 0)
+  }} />
+
   const matches = list?.filter(item => (item.title + ' ' + item.subject)
     .toLowerCase().includes(query.trim().toLowerCase()))
 
@@ -179,13 +198,18 @@ export default function Examinations({ overview, institution, onManage }) {
       <>
         <Summary exam={exam} />
         <div className="draft-bar">
-          <button disabled={busy} className="save" onClick={() => show(exam, true)}>Edit draft</button>
+          <button disabled={busy} className="save" onClick={() => {
+            setNotice('')
+            setQuestions(true)
+            window.scrollTo(0, 0)
+          }}>Manage questions</button>
+          <button disabled={busy} onClick={() => show(exam, true)}>Edit draft</button>
           <button disabled={busy} onClick={() => show(null)}>All drafts</button>
           <button disabled={busy} className="remove" onClick={() => {
             if (window.confirm('Permanently delete the draft "' + exam.title + '"?')) request('DELETE', exam)
           }}>Delete draft</button>
         </div>
       </>)}
-    {!overview && <p className="draft-note">Publishing is unavailable until question management and authorized candidate assignment are supported.</p>}
+    {!overview && <p className="draft-note">Publishing is disabled. A final exam will need sufficient marks and authorized candidate assignments.</p>}
   </section>
 }

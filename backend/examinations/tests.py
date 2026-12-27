@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from django.core.exceptions import ValidationError
 from django.test import override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
@@ -104,6 +105,7 @@ class ExaminationTests(APITestCase):
 
     def test_future_states_are_protected(self):
         exam = self.create()
+        self.add_question(marks='25.00')
         for state in Examination.Status.values:
             if state != 'DRAFT':
                 exam.status = state
@@ -123,3 +125,145 @@ class ExaminationTests(APITestCase):
                 self.assertEqual(self.client.post(self.url, {**self.data, **change}, format='json').status_code, 400)
                 self.assertEqual(self.client.patch(self.detail, change, format='json').status_code, 400)
         self.assertEqual(self.client.patch(self.detail, {'duration_minutes': 90}, format='json').status_code, 200)
+
+    def add_question(self, **changes):
+        self.questions = self.detail + 'questions/'
+        self.payload = {
+            'text': 'Choose the first letter.', 'kind': 'SINGLE', 'options': ['A', 'B', 'C'],
+            'correct_answers': [0], 'marks': '1.50', 'difficulty': 'EASY',
+            'explanation': 'Private answer rationale', **changes,
+        }
+        response = self.client.post(self.questions, self.payload, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        return response.data['id']
+
+    def test_questions_and_totals(self):
+        exam = self.create()
+        self.assertEqual(self.client.get(self.detail).data['total_marks'], '0.00')
+        first = self.add_question()
+        self.add_question(kind='MULTIPLE', correct_answers=[0, 2], marks='2.50')
+        self.add_question(kind='TRUE_FALSE', options=['True', 'False'])
+        detail = self.client.get(self.detail).data
+        self.assertEqual((detail['question_count'], detail['total_marks']), (3, '5.50'))
+        url = self.questions + str(first) + '/'
+        self.assertEqual(self.client.get(url).data['source'], 'MANUAL')
+        result = self.client.put(url, {**self.payload, 'marks': '3.00', 'correct_answers': [1]}, format='json')
+        self.assertEqual(result.data['correct_answers'], [1])
+        self.assertEqual(self.client.get(self.url).data[0]['total_marks'], '7.00')
+        self.assertEqual(self.client.delete(url).status_code, 204)
+        self.assertEqual(self.client.get(self.detail).data['total_marks'], '4.00')
+        self.assertEqual(list(exam.questions.values_list('position', flat=True)), [1, 2])
+
+    def test_preview_is_allowlisted(self):
+        self.create()
+        self.add_question()
+        preview = self.client.get(self.questions + 'preview/').data
+        self.assertEqual(set(preview[0]), {'id', 'position', 'text', 'kind', 'options', 'marks'})
+        self.assertEqual(preview[0]['options'], ['A', 'B', 'C'])
+        self.assertNotIn('Private answer rationale', str(preview))
+        self.assertNotIn('questions', self.client.get(self.detail).data)
+
+    def test_question_validation(self):
+        self.create()
+        self.add_question()
+        for change in [
+            {'text': '   '}, {'options': ['A']}, {'options': ['A', ' a ']}, {'options': ['A', ' ']},
+            {'options': [{'answer': True}, 'B']}, {'correct_answers': []}, {'correct_answers': [-1]},
+            {'correct_answers': [3]}, {'correct_answers': [0, 2]}, {'kind': 'MULTIPLE'},
+            {'kind': 'MULTIPLE', 'correct_answers': [0, 0]}, {'kind': 'TRUE_FALSE'},
+            {'marks': 0}, {'marks': -1}, {'difficulty': 'INVALID'}, {'source': 'AI_PDF'},
+            {'source_metadata': {}}, {'position': 4}, {'examination': 1},
+        ]:
+            with self.subTest(change=change):
+                response = self.client.post(self.questions, {**self.payload, **change}, format='json')
+                self.assertEqual(response.status_code, 400, response.data)
+
+    def test_reorder_is_exact_and_scoped(self):
+        exam = self.create()
+        a, b, c = [self.add_question() for _ in range(3)]
+        path = self.questions
+        other = self.client.post(self.url, self.data, format='json').data
+        other_url = self.url + str(other['id']) + '/questions/'
+        foreign = self.client.post(other_url, self.payload, format='json').data['id']
+        self.assertEqual(self.client.delete(path + str(foreign) + '/').status_code, 404)
+        for ids in [[a, b], [a, a, c], [a, b, foreign]]:
+            self.assertEqual(self.client.put(path + 'reorder/', {'ids': ids}, format='json').status_code, 400)
+        self.assertEqual(list(exam.questions.values_list('pk', flat=True)), [a, b, c])
+        self.assertEqual(self.client.put(path + 'reorder/', {'ids': [c, a, b]}, format='json').status_code, 204)
+        self.assertEqual([q['id'] for q in self.client.get(path + 'preview/').data], [c, a, b])
+
+    def test_marks_guard_and_draft_only_access(self):
+        exam = self.create()
+        question = self.add_question()
+        exam.full_clean()
+        exam.status = Examination.Status.SCHEDULED
+        with self.assertRaises(ValidationError):
+            exam.save()
+        self.add_question(marks='23.00')
+        exam.save()
+        self.assert_questions_blocked(question, 404)
+
+    def assert_questions_blocked(self, question, code):
+        path = self.questions
+        detail = f'{path}{question}/'
+        self.assertEqual(self.client.get(path).status_code, code)
+        self.assertEqual(self.client.get(path + 'preview/').status_code, code)
+        self.assertEqual(self.client.get(detail).status_code, code)
+        self.assertEqual(self.client.post(path, self.payload, format='json').status_code, code)
+        self.assertEqual(self.client.put(detail, self.payload, format='json').status_code, code)
+        self.assertEqual(self.client.put(path + 'reorder/', {'ids': [question]}, format='json').status_code, code)
+        self.assertEqual(self.client.delete(detail).status_code, code)
+
+    def test_question_access(self):
+        self.create()
+        question = self.add_question()
+        self.client.credentials()
+        self.assert_questions_blocked(question, 401)
+        for user in [self.account('peer', self.school), self.account('other', self.other)]:
+            self.authenticate(user)
+            self.assert_questions_blocked(question, 404)
+        for user in [self.account('student', self.school, 'CANDIDATE'), self.account('admin', None, 'ADMIN')]:
+            self.authenticate(user)
+            self.assert_questions_blocked(question, 403)
+        self.owner.institution = self.other
+        self.owner.save()
+        self.authenticate(self.owner)
+        self.assert_questions_blocked(question, 404)
+
+    def test_half_mark_validation(self):
+        self.create()
+        question = self.add_question(marks='0.50')
+        url = f'{self.questions}{question}/'
+        for value in ['4.71', '24.79', '1.25', '0.01', '0', '-0.5', '1.501']:
+            with self.subTest(value=value):
+                draft = {**self.data, 'pass_marks': value}
+                item = {**self.payload, 'marks': value}
+                self.assertEqual(self.client.post(self.url, draft, format='json').status_code, 400)
+                self.assertEqual(self.client.put(self.detail, draft, format='json').status_code, 400)
+                self.assertEqual(self.client.patch(self.detail, {'pass_marks': value}, format='json').status_code, 400)
+                self.assertEqual(self.client.post(self.questions, item, format='json').status_code, 400)
+                self.assertEqual(self.client.put(url, item, format='json').status_code, 400)
+        for value in ['0.5', '1', '1.5', '2', '2.5', '5.00']:
+            self.assertEqual(self.client.patch(self.detail, {'pass_marks': value}, format='json').status_code, 200)
+            self.assertEqual(self.client.put(url, {**self.payload, 'marks': value}, format='json').status_code, 200)
+
+    def test_legacy_marks_preserved_until_corrected(self):
+        exam = self.create()
+        question = self.add_question()
+        self.add_question(marks='2.50')
+        # Simulate records saved before half-mark validation.
+        Examination.objects.filter(pk=exam.pk).update(pass_marks='24.79')
+        exam.questions.filter(pk=question).update(marks='4.71')
+        url = f'{self.questions}{question}/'
+        detail = self.client.get(self.detail).data
+        self.assertEqual(detail['pass_marks'], '24.79')
+        self.assertEqual(detail['total_marks'], '7.21')
+        self.assertEqual(self.client.get(url).data['marks'], '4.71')
+        self.assertEqual(self.client.patch(self.detail, {'pass_marks': '5'}, format='json').status_code, 200)
+        exam.refresh_from_db()
+        with self.assertRaises(ValidationError):
+            exam.validate_publication_marks()
+        corrected = {**self.payload, 'marks': '4.5'}
+        self.assertEqual(self.client.put(url, corrected, format='json').status_code, 200)
+        self.assertEqual(self.client.get(self.detail).data['total_marks'], '7.00')
+        exam.validate_publication_marks()

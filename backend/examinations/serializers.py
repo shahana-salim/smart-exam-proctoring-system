@@ -1,19 +1,22 @@
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import Examination
+from .models import AnswerKey, Examination, Question
 
 
 class ExaminationSerializer(serializers.ModelSerializer):
+    question_count = serializers.IntegerField(read_only=True, default=0)
+    total_marks = serializers.DecimalField(max_digits=18, decimal_places=2, read_only=True, default=0)
+
     class Meta:
         model = Examination
         fields = [
-            'id', 'creator', 'institution', 'status', 'title', 'subject', 'description',
+            'id', 'creator', 'institution', 'status', 'question_count', 'total_marks', 'title', 'subject', 'description',
             'instructions', 'start_time', 'end_time', 'duration_minutes', 'pass_marks',
             'randomize_questions', 'randomize_options', 'auto_submit', 'webcam_monitoring',
             'browser_monitoring', 'created_at', 'updated_at',
         ]
-        read_only_fields = ['id', 'creator', 'institution', 'status', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'creator', 'institution', 'status', 'question_count', 'total_marks', 'created_at', 'updated_at']
 
     def validate(self, attrs):
         errors = {}
@@ -34,3 +37,68 @@ class ExaminationSerializer(serializers.ModelSerializer):
         if errors:
             raise serializers.ValidationError(errors)
         return attrs
+
+
+class CandidateQuestionSerializer(serializers.ModelSerializer):
+    """Explicit public projection. Never include the key or source metadata."""
+    options = serializers.ListField(child=serializers.CharField(), read_only=True)
+
+    class Meta:
+        model = Question
+        fields = ['id', 'position', 'text', 'kind', 'options', 'marks']
+        read_only_fields = fields
+
+
+class QuestionSerializer(serializers.ModelSerializer):
+    options = serializers.ListField(child=serializers.CharField(max_length=1000), min_length=2)
+    correct_answers = serializers.ListField(
+        source='answer_key.correct_answers', child=serializers.IntegerField(min_value=0), allow_empty=False,
+    )
+    explanation = serializers.CharField(
+        source='answer_key.explanation', required=False, allow_blank=True, default='', max_length=5000,
+    )
+
+    class Meta:
+        model = Question
+        fields = [
+            'id', 'position', 'text', 'kind', 'options', 'marks', 'difficulty',
+            'correct_answers', 'explanation', 'source',
+        ]
+        read_only_fields = ['id', 'position', 'source']
+
+    def validate(self, attrs):
+        for field in self.initial_data:
+            if field not in self.fields or self.fields[field].read_only:
+                raise serializers.ValidationError({field: 'This field cannot be set.'})
+        options = attrs['options']
+        answers = attrs['answer_key']['correct_answers']
+        if len({option.casefold() for option in options}) != len(options):
+            raise serializers.ValidationError({'options': 'Each option must be distinct.'})
+        if attrs['kind'] == Question.Kind.TRUE_FALSE and options != ['True', 'False']:
+            raise serializers.ValidationError({'options': 'Use True and False in that order.'})
+        if len(set(answers)) != len(answers) or max(answers) >= len(options):
+            raise serializers.ValidationError({'correct_answers': 'Select distinct, existing options.'})
+        if attrs['kind'] == Question.Kind.MULTIPLE:
+            if len(answers) < 2:
+                raise serializers.ValidationError({'correct_answers': 'Select at least two correct answers.'})
+        elif len(answers) != 1:
+            raise serializers.ValidationError({'correct_answers': 'Select exactly one correct answer.'})
+        return attrs
+
+    def create(self, validated_data):
+        key = validated_data.pop('answer_key')
+        question = super().create(validated_data)
+        AnswerKey.objects.create(question=question, **key)
+        return question
+
+    def update(self, instance, validated_data):
+        key = validated_data.pop('answer_key')
+        answer = instance.answer_key
+        answer.correct_answers = key['correct_answers']
+        answer.explanation = key['explanation']
+        answer.save()
+        return super().update(instance, validated_data)
+
+
+class QuestionOrderSerializer(serializers.Serializer):
+    ids = serializers.ListField(child=serializers.IntegerField(min_value=1), allow_empty=False)

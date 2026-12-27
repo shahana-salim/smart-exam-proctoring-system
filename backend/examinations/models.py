@@ -2,7 +2,13 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.core.validators import MinValueValidator
+from django.core.exceptions import ValidationError
 from django.db import models
+
+
+def validate_marks(value):
+    if value <= 0 or value % Decimal('0.5'):
+        raise ValidationError('Enter positive marks in steps of 0.5, such as 1, 1.5 or 2.')
 
 
 class Examination(models.Model):
@@ -30,7 +36,7 @@ class Examination(models.Model):
     duration_minutes = models.PositiveIntegerField(validators=[MinValueValidator(1)])
     # Total marks will come from the questions assigned to this examination.
     pass_marks = models.DecimalField(
-        max_digits=8, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))],
+        max_digits=8, decimal_places=2, validators=[validate_marks],
     )
     randomize_questions = models.BooleanField(default=False)
     randomize_options = models.BooleanField(default=False)
@@ -56,3 +62,64 @@ class Examination(models.Model):
 
     def __str__(self):
         return self.title
+
+    def validate_publication_marks(self):
+        validate_marks(self.pass_marks)
+        total = Decimal('0')
+        if self.pk:
+            for marks in self.questions.values_list('marks', flat=True):
+                validate_marks(marks)
+                total += marks
+        if self.pass_marks > total:
+            raise ValidationError({'pass_marks': 'Pass marks cannot exceed total question marks.'})
+
+    def clean(self):
+        super().clean()
+        if self.status != self.Status.DRAFT and self.pass_marks is not None:
+            self.validate_publication_marks()
+
+    def save(self, *args, **kwargs):
+        self.clean()
+        return super().save(*args, **kwargs)
+
+
+class Question(models.Model):
+    class Kind(models.TextChoices):
+        SINGLE = 'SINGLE', 'Single answer'
+        MULTIPLE = 'MULTIPLE', 'Multiple answers'
+        TRUE_FALSE = 'TRUE_FALSE', 'True or false'
+
+    class Difficulty(models.TextChoices):
+        EASY = 'EASY', 'Easy'
+        MEDIUM = 'MEDIUM', 'Medium'
+        HARD = 'HARD', 'Hard'
+
+    class Source(models.TextChoices):
+        MANUAL = 'MANUAL', 'Manual'
+        BANK = 'BANK', 'Question bank'
+        AI_PDF = 'AI_PDF', 'Generated from PDF'
+
+    # Store a draft-specific snapshot so later source changes cannot alter this exam.
+    examination = models.ForeignKey(Examination, related_name='questions', on_delete=models.CASCADE)
+    position = models.PositiveIntegerField()
+    text = models.TextField(max_length=5000)
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    options = models.JSONField()
+    difficulty = models.CharField(max_length=10, choices=Difficulty.choices)
+    marks = models.DecimalField(max_digits=8, decimal_places=2, validators=[validate_marks])
+    source = models.CharField(max_length=10, choices=Source.choices, default=Source.MANUAL)
+    source_metadata = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ['position']
+        constraints = [
+            models.UniqueConstraint(fields=['examination', 'position'], name='unique_question_position'),
+            models.CheckConstraint(condition=models.Q(marks__gt=0), name='positive_question_marks'),
+        ]
+
+
+class AnswerKey(models.Model):
+    question = models.OneToOneField(Question, related_name='answer_key', on_delete=models.CASCADE)
+    # Zero-based indexes into the ordered list of plain option strings.
+    correct_answers = models.JSONField()
+    explanation = models.TextField(blank=True, max_length=5000)

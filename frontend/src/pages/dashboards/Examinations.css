@@ -31,3 +31,5 @@
   .portal section.drafts { padding: 16px; }
   .drafts button.remove { margin-left: 0; }
 }
+.drafts .invalid-mark { color: #953b15; font-weight: 600; }
+.drafts input[aria-invalid=true] { border-color: #b54b1b; }
