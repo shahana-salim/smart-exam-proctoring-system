@@ -1,0 +1,33 @@
+.drafts .draft-bar, .drafts article {
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 14px 0;
+}
+.drafts h2 { margin: 8px auto 8px 0; font-size: 21px; }
+.drafts article { border-top: 1px solid #e1e9f2; padding: 16px 0 0; }
+.drafts article div { flex: 1 1 165px; min-width: 0; }
+.drafts article strong { display: block; font-size: 16px; }
+.drafts p { color: #536888; margin: 6px 0; }
+.drafts button { color: #2147bc; background: #edf3ff; }
+.drafts button.save { color: white; background: #2752bc; }
+.drafts button.remove { color: #a22c32; background: #fff0f0; margin-left: auto; }
+.drafts button:hover { filter: brightness(.95); }
+.drafts button:disabled { opacity: .65; cursor: wait; }
+.draft-tag { display: inline-block; border-radius: 20px; background: #dff5ef; color: #056456; padding: 4px 12px; font-size: 13px; font-weight: 650; }
+.drafts > .draft-tag { margin-left: 12px; }
+.drafts .draft-note, .drafts .draft-empty { padding: 16px; border-radius: 10px; background: #f4f7fc; margin-top: 20px; font-size: 14px; }
+.drafts [role=alert] { color: #932c2e; }
+.drafts [role=status] { color: #076d5c; }
+.drafts fieldset { border: none; border-top: 1px solid #dbe5ef; margin: 22px 0; padding: 0; min-width: 0; }
+.drafts legend { font-weight: 650; padding: 0 10px 0 0; font-size: 16px; }
+.draft-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 18px; }
+.drafts label { display: grid; gap: 6px; margin: 14px 0 0; font-size: 14px; font-weight: 550; min-width: 0; }
+.drafts input:not([type=checkbox]), .drafts textarea {
+  box-sizing: border-box; width: 100%; height: auto; min-width: 0; font: 16px system-ui;
+  border: 1px solid #b8c9df; border-radius: 8px; padding: 10px; color: #1b3156; resize: vertical;
+}
+.drafts label.preference { display: flex; align-items: center; cursor: pointer; }
+.drafts dd { white-space: pre-wrap; }
+@media(max-width: 640px) {
+  .draft-grid { grid-template-columns: 1fr; }
+  .portal section.drafts { padding: 16px; }
+  .drafts button.remove { margin-left: 0; }
+}

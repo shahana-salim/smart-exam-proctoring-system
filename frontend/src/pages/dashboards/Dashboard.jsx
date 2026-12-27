@@ -19,7 +19,7 @@ function Icon({ name }) {
   </svg>;
 }
 
-export default function Dashboard({ user, onLogout, title, sections, checklist, tasks }) {
+export default function Dashboard({ user, onLogout, title, sections, checklist, tasks, Workspace }) {
   const [active, setActive] = useState('Overview');
   const [done, setDone] = useState([]);
   const overview = active === 'Overview';
@@ -57,14 +57,17 @@ export default function Dashboard({ user, onLogout, title, sections, checklist, 
             </section>
           ) : (
             <div className={overview ? 'portal-columns' : undefined}>
-              <section aria-live="polite">
+              {Workspace && current === sections[0] ? (
+                <Workspace key={active} overview={overview} institution={user.institution}
+                  onManage={() => setActive(label)} />
+              ) : <section aria-live="polite">
                 <h2>{label}</h2>
                 <div className="portal-empty">
                   <Icon name={icon} />
                   <strong>{status}</strong>
                   <p>{description}</p>
                 </div>
-              </section>
+              </section>}
               {overview && <section>
                 <h2>{checklist}</h2>
                 <progress aria-label={checklist} value={done.length} max={tasks.length} />
