@@ -1,0 +1,26 @@
+.bank .bank-filters {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 14px;
+  padding: 16px; margin-top: 20px; background: #f2f6fc; border-radius: 12px;
+}
+.bank-filters input { grid-column: 1 / -1; }
+.bank-filters select { text-overflow: ellipsis; }
+.bank summary { color: #244da9; cursor: pointer; font-weight: 600; padding: 8px 0; }
+.bank details { padding: 4px 0; }
+.bank .question-card small { color: #086960; font-weight: 650; }
+.bank .question-card h3 { margin: 6px 0; }
+.bank-selection {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; position: sticky;
+  top: 6px; z-index: 1; padding: 12px; border-radius: 12px; background: #173763;
+  color: white; box-shadow: 0 4px 12px #17376318;
+}
+.bank-selection strong { margin-right: auto; }
+.bank-selection button.save { background: #08766c; }
+.bank label.choice:has(:disabled) { color: #667890; cursor: default; }
+@media(max-width: 1050px) {
+  .bank .bank-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media(max-width: 480px) {
+  .bank .bank-filters { padding: 10px; column-gap: 8px; }
+  .bank-selection strong { width: 100%; }
+  .bank-selection button { padding: 8px; font-size: 13px; }
+}

@@ -19,12 +19,13 @@ function Icon({ name }) {
   </svg>;
 }
 
-export default function Dashboard({ user, onLogout, title, sections, checklist, tasks, Workspace }) {
+export default function Dashboard({ user, onLogout, title, sections, checklist, tasks, workspaces }) {
   const [active, setActive] = useState('Overview');
   const [done, setDone] = useState([]);
   const overview = active === 'Overview';
   const current = sections.find(([, label]) => label === active) || sections[0];
   const [icon, label, status, description] = current;
+  const Workspace = workspaces?.[label]
   const date = new Date().toLocaleDateString(undefined, { dateStyle: 'full' });
 
   return (
@@ -57,7 +58,7 @@ export default function Dashboard({ user, onLogout, title, sections, checklist, 
             </section>
           ) : (
             <div className={overview ? 'portal-columns' : undefined}>
-              {Workspace && current === sections[0] ? (
+              {Workspace ? (
                 <Workspace key={active} overview={overview} institution={user.institution}
                   onManage={() => setActive(label)} />
               ) : <section aria-live="polite">

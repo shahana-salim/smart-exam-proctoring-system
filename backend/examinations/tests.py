@@ -7,7 +7,7 @@ from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from accounts.models import Institution, User
-from .models import Examination
+from .models import BankQuestion, Examination, Question
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
@@ -267,3 +267,127 @@ class ExaminationTests(APITestCase):
         self.assertEqual(self.client.put(url, corrected, format='json').status_code, 200)
         self.assertEqual(self.client.get(self.detail).data['total_marks'], '7.00')
         exam.validate_publication_marks()
+
+    bank = '/api/question-bank/'
+    entry = {
+        'subject': 'Computing', 'topic': 'Logic', 'kind': 'SINGLE', 'difficulty': 'MEDIUM',
+        'text': 'Select one.', 'options': ['Yes', 'No'], 'correct_answers': [0],
+        'marks': '1.50', 'explanation': 'Private rationale',
+    }
+
+    def add_entry(self, **changes):
+        result = self.client.post(self.bank, {**self.entry, **changes}, format='json')
+        self.assertEqual(result.status_code, 201, result.data)
+        return result.data['id']
+
+    def import_ids(self, ids, expected=201):
+        result = self.client.post(self.detail + 'questions/import/', {'ids': ids}, format='json')
+        self.assertEqual(result.status_code, expected, result.data)
+
+    def test_bank_crud_and_filters_without_exam(self):
+        key = self.add_entry()
+        self.add_entry(subject='Math', topic='Sets', difficulty='HARD',
+                       kind='MULTIPLE', correct_answers=[0, 1], text='Both')
+        for field, value in [('subject', 'computing'), ('topic', 'Logic'), ('search', 'ONE'),
+                             ('difficulty', 'MEDIUM'), ('kind', 'SINGLE')]:
+            rows = self.client.get(self.bank, {field: value}).data
+            self.assertEqual([row['id'] for row in rows], [key])
+        self.assertEqual(self.client.get(self.bank, {'topic': 'Logic', 'subject': 'Math'}).data, [])
+        url = f'{self.bank}{key}/'
+        self.assertEqual(self.client.get(url).data['correct_answers'], [0])
+        self.assertEqual(self.client.put(url, {**self.entry, 'topic': 'New'}, format='json').data['topic'], 'New')
+        self.assertEqual(self.client.delete(url).status_code, 204)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertFalse(Examination.objects.exists())
+
+    def test_bank_validation(self):
+        for change in [{'topic': ' '}, {'subject': ''}, {'marks': '4.71'}, {'marks': 0},
+                       {'correct_answers': [4]}, {'kind': 'MULTIPLE'}, {'options': ['x', 'x']},
+                       {'source': 'AI_PDF'}, {'approved_at': timezone.now()}, {'creator': 1},
+                       {'institution': self.other.pk}, {'source_metadata': {'bank_id': 1}}]:
+            with self.subTest(change=change):
+                response = self.client.post(self.bank, {**self.entry, **change}, format='json')
+                self.assertEqual(response.status_code, 400)
+
+    def test_import_snapshot_and_duplicates(self):
+        exam = self.create()
+        self.add_question()
+        a = self.add_entry()
+        b = self.add_entry(kind='TRUE_FALSE', options=['True', 'False'], marks='2')
+        c = self.add_entry(text='Third')
+        self.import_ids([a, a], 400)
+        self.import_ids([b, a])
+        self.import_ids([c, a], 400)
+        self.assertEqual(list(exam.questions.values_list('bank_question_id', flat=True)), [None, b, a])
+        detail = self.client.get(self.detail).data
+        self.assertEqual((detail['question_count'], detail['total_marks']), (3, '5.00'))
+        url = f'{self.bank}{a}/'
+        changes = dict(self.entry, text='Changed', options=['A', 'B'], correct_answers=[1], marks=7)
+        self.assertEqual(self.client.put(url, changes, format='json').status_code, 200)
+        self.assertEqual(self.client.delete(url).status_code, 204)
+        snapshot = exam.questions.get(position=3)
+        self.assertEqual(snapshot.text, self.entry['text'])
+        self.assertEqual(snapshot.options, ['Yes', 'No'])
+        self.assertEqual(snapshot.answer_key.correct_answers, [0])
+        self.assertEqual(snapshot.answer_key.explanation, 'Private rationale')
+        self.assertEqual(snapshot.source_metadata['bank_id'], a)
+        self.assertEqual(self.client.get(self.detail).data['total_marks'], '5.00')
+        self.assertNotIn('bank_question', self.client.get(self.questions + 'preview/').data[-1])
+
+    def test_save_to_bank_and_import_in_another_exam(self):
+        exam = self.create()
+        key = self.add_question()
+        url = self.questions + str(key) + '/save-to-bank/'
+        data = {'topic': 'Letters', 'subject': 'English'}
+        result = self.client.post(url, data, format='json')
+        self.assertEqual(result.status_code, 201)
+        self.assertEqual(self.client.post(url, data, format='json').status_code, 400)
+        self.import_ids([result.data['id']], 400)
+        self.create()
+        self.import_ids([result.data['id']])
+        exam.delete()
+        self.assertEqual(Question.objects.get().answer_key.explanation, self.payload['explanation'])
+        self.assertEqual(BankQuestion.objects.count(), 1)
+
+    def test_bank_authorization(self):
+        exam = self.create()
+        question = self.add_question()
+        key = self.add_entry()
+        url = f'{self.bank}{key}/'
+        save = self.questions + str(question) + '/save-to-bank/'
+        self.client.credentials()
+        self.assertEqual(self.client.get(self.bank).status_code, 401)
+        for role in ['ADMIN', 'CANDIDATE']:
+            self.authenticate(self.account(role, self.school, role))
+            self.assertEqual(self.client.get(self.bank).status_code, 403)
+            self.assertEqual(self.client.post(self.bank, self.entry, format='json').status_code, 403)
+            self.import_ids([key], 403)
+        for user in [self.account('peer', self.school), self.account('external', self.other)]:
+            self.authenticate(user)
+            self.assertEqual(self.client.get(self.bank).data, [])
+            self.assertEqual(self.client.get(url).status_code, 404)
+            self.assertEqual(self.client.put(url, self.entry, format='json').status_code, 404)
+            self.assertEqual(self.client.delete(url).status_code, 404)
+            self.assertEqual(self.client.post(save).status_code, 404)
+            foreign = self.add_entry()
+            self.import_ids([foreign], 404)
+            self.authenticate(self.owner)
+            self.import_ids([key, foreign], 400)
+        self.assertEqual(exam.questions.count(), 1)
+        self.owner.institution = self.other
+        self.owner.save()
+        self.assertEqual(self.client.get(self.bank).data, [])
+
+    def test_bank_approval_and_draft_only(self):
+        exam = self.create()
+        question = self.add_question(marks=25)
+        key = self.add_entry()
+        BankQuestion.objects.filter(pk=key).update(source='AI_PDF')
+        self.assertEqual(self.client.get(self.bank).data, [])
+        self.import_ids([key], 400)
+        BankQuestion.objects.filter(pk=key).update(approved_at=timezone.now())
+        self.import_ids([key])
+        exam.status = Examination.Status.SCHEDULED
+        exam.save()
+        self.import_ids([key], 404)
+        self.assertEqual(self.client.post(self.questions + str(question) + '/save-to-bank/').status_code, 404)

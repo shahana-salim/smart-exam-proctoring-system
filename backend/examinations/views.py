@@ -1,5 +1,5 @@
 from django.db import transaction
-from django.db.models import Count, F, Sum
+from django.db.models import Count, F, Q, Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status, viewsets
@@ -10,9 +10,10 @@ from rest_framework.response import Response
 from accounts.models import User
 from accounts.permissions import HasRole
 
-from .models import Examination, Question
+from .models import BankQuestion, Examination, Question
 from .serializers import (
-    CandidateQuestionSerializer, ExaminationSerializer, QuestionOrderSerializer,
+    BankClassificationSerializer, BankQuestionSerializer, CandidateQuestionSerializer,
+    ExaminationSerializer, QuestionOrderSerializer,
     QuestionSerializer,
 )
 
@@ -27,6 +28,43 @@ class ExaminerDrafts:
             creator=user, institution_id=user.institution_id,
             institution__is_active=True, status=Examination.Status.DRAFT,
         )
+
+
+    def bank(self):
+        user = self.request.user
+        return BankQuestion.objects.filter(
+            creator=user, institution_id=user.institution_id, institution__is_active=True,
+        ).filter(Q(source=Question.Source.MANUAL) |
+                 Q(source=Question.Source.AI_PDF, approved_at__isnull=False))
+
+
+class BankQuestionViewSet(ExaminerDrafts, viewsets.ModelViewSet):
+    serializer_class = BankQuestionSerializer
+    http_method_names = ['get', 'post', 'put', 'delete', 'head', 'options']
+
+    def get_queryset(self):
+        rows = self.bank()
+        params = self.request.query_params
+        for field in ('subject', 'topic', 'difficulty', 'kind'):
+            if params.get(field):
+                rows = rows.filter(**{field + '__iexact': params[field]})
+        search = params.get('search', '').strip()
+        if search:
+            rows = rows.filter(Q(text__icontains=search) | Q(subject__icontains=search) |
+                               Q(topic__icontains=search))
+        return rows
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        serializer.save(creator=user, institution=user.institution)
+
+
+def question_data(item, key):
+    return {
+        'text': item.text, 'kind': item.kind, 'options': item.options, 'marks': item.marks,
+        'difficulty': item.difficulty, 'correct_answers': key.correct_answers,
+        'explanation': key.explanation,
+    }
 
 
 class ExaminationViewSet(ExaminerDrafts, viewsets.ModelViewSet):
@@ -115,6 +153,53 @@ class QuestionViewSet(ExaminerDrafts, viewsets.ViewSet):
         set_positions(exam, [by_id[pk] for pk in ids])
         self.touch(exam)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=['post'], url_path='save-to-bank')
+    @transaction.atomic
+    def save_to_bank(self, request, pk, **kwargs):
+        exam = self.parent(lock=True)
+        question = get_object_or_404(exam.questions.select_related('answer_key'), pk=pk)
+        if question.bank_question_id:
+            raise ValidationError('This question is already linked to the bank.')
+        classification = BankClassificationSerializer(data=request.data)
+        classification.is_valid(raise_exception=True)
+        entry = BankQuestionSerializer(data={
+            **classification.validated_data, **question_data(question, question.answer_key),
+        })
+        entry.is_valid(raise_exception=True)
+        question.bank_question = entry.save(
+            creator=request.user, institution=exam.institution,
+            source_metadata={'original_question_id': question.pk, 'exam_id': exam.pk},
+        )
+        question.save(update_fields=['bank_question'])
+        return Response(entry.data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=['post'], url_path='import')
+    @transaction.atomic
+    def import_questions(self, request, **kwargs):
+        exam = self.parent(lock=True)
+        selection = QuestionOrderSerializer(data=request.data)
+        selection.is_valid(raise_exception=True)
+        ids = selection.validated_data['ids']
+        if len(set(ids)) != len(ids):
+            raise ValidationError('Select each bank question only once.')
+        entries = self.bank().select_for_update().in_bulk(ids)
+        if len(entries) != len(ids):
+            raise ValidationError('One or more selected questions are unavailable.')
+        if exam.questions.filter(bank_question_id__in=ids).exists():
+            raise ValidationError('A selected question is already in this examination.')
+        count = exam.questions.count()
+        for position, key in enumerate(ids, start=count + 1):
+            entry = entries[key]
+            snapshot = QuestionSerializer(data=question_data(entry, entry))
+            snapshot.is_valid(raise_exception=True)
+            snapshot.save(
+                examination=exam, position=position, bank_question=entry, source=Question.Source.BANK,
+                source_metadata={'bank_id': key, 'subject': entry.subject, 'topic': entry.topic,
+                                 'origin': entry.source},
+            )
+        self.touch(exam)
+        return Response({'imported': len(ids)}, status=status.HTTP_201_CREATED)
 
     @staticmethod
     def touch(exam):

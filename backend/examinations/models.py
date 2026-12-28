@@ -83,7 +83,7 @@ class Examination(models.Model):
         return super().save(*args, **kwargs)
 
 
-class Question(models.Model):
+class QuestionContent(models.Model):
     class Kind(models.TextChoices):
         SINGLE = 'SINGLE', 'Single answer'
         MULTIPLE = 'MULTIPLE', 'Multiple answers'
@@ -99,20 +99,50 @@ class Question(models.Model):
         BANK = 'BANK', 'Question bank'
         AI_PDF = 'AI_PDF', 'Generated from PDF'
 
-    # Store a draft-specific snapshot so later source changes cannot alter this exam.
-    examination = models.ForeignKey(Examination, related_name='questions', on_delete=models.CASCADE)
-    position = models.PositiveIntegerField()
     text = models.TextField(max_length=5000)
     kind = models.CharField(max_length=12, choices=Kind.choices)
     options = models.JSONField()
     difficulty = models.CharField(max_length=10, choices=Difficulty.choices)
     marks = models.DecimalField(max_digits=8, decimal_places=2, validators=[validate_marks])
-    source = models.CharField(max_length=10, choices=Source.choices, default=Source.MANUAL)
+
+    class Meta:
+        abstract = True
+
+
+class BankQuestion(QuestionContent):
+    creator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    institution = models.ForeignKey('accounts.Institution', on_delete=models.PROTECT)
+    subject = models.CharField(max_length=160)
+    topic = models.CharField(max_length=160)
+    correct_answers = models.JSONField()
+    explanation = models.TextField(blank=True, max_length=5000)
+    source = models.CharField(max_length=10, choices=QuestionContent.Source.choices,
+                              default=QuestionContent.Source.MANUAL)
+    source_metadata = models.JSONField(default=dict, blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at', '-pk']
+        indexes = [models.Index(fields=['institution', 'creator'])]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(marks__gt=0), name='positive_bank_marks'),
+        ]
+
+
+class Question(QuestionContent):
+    # The link prevents repeat imports. Content and grading never read through it.
+    bank_question = models.ForeignKey('BankQuestion', null=True, blank=True, on_delete=models.SET_NULL)
+    # Store a draft-specific snapshot so later source changes cannot alter this exam.
+    examination = models.ForeignKey(Examination, related_name='questions', on_delete=models.CASCADE)
+    position = models.PositiveIntegerField()
+    source = models.CharField(max_length=10, choices=QuestionContent.Source.choices, default=QuestionContent.Source.MANUAL)
     source_metadata = models.JSONField(default=dict, blank=True)
 
     class Meta:
         ordering = ['position']
         constraints = [
+            models.UniqueConstraint(fields=['examination', 'bank_question'], name='one_bank_copy_per_exam'),
             models.UniqueConstraint(fields=['examination', 'position'], name='unique_question_position'),
             models.CheckConstraint(condition=models.Q(marks__gt=0), name='positive_question_marks'),
         ]

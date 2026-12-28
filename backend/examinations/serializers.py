@@ -1,7 +1,7 @@
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import AnswerKey, Examination, Question
+from .models import AnswerKey, BankQuestion, Examination, Question
 
 
 class ExaminationSerializer(serializers.ModelSerializer):
@@ -49,29 +49,15 @@ class CandidateQuestionSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class QuestionSerializer(serializers.ModelSerializer):
+class QuestionContentSerializer(serializers.ModelSerializer):
     options = serializers.ListField(child=serializers.CharField(max_length=1000), min_length=2)
-    correct_answers = serializers.ListField(
-        source='answer_key.correct_answers', child=serializers.IntegerField(min_value=0), allow_empty=False,
-    )
-    explanation = serializers.CharField(
-        source='answer_key.explanation', required=False, allow_blank=True, default='', max_length=5000,
-    )
-
-    class Meta:
-        model = Question
-        fields = [
-            'id', 'position', 'text', 'kind', 'options', 'marks', 'difficulty',
-            'correct_answers', 'explanation', 'source',
-        ]
-        read_only_fields = ['id', 'position', 'source']
 
     def validate(self, attrs):
         for field in self.initial_data:
             if field not in self.fields or self.fields[field].read_only:
                 raise serializers.ValidationError({field: 'This field cannot be set.'})
         options = attrs['options']
-        answers = attrs['answer_key']['correct_answers']
+        answers = attrs.get('answer_key', attrs)['correct_answers']
         if len({option.casefold() for option in options}) != len(options):
             raise serializers.ValidationError({'options': 'Each option must be distinct.'})
         if attrs['kind'] == Question.Kind.TRUE_FALSE and options != ['True', 'False']:
@@ -84,6 +70,40 @@ class QuestionSerializer(serializers.ModelSerializer):
         elif len(answers) != 1:
             raise serializers.ValidationError({'correct_answers': 'Select exactly one correct answer.'})
         return attrs
+
+
+class BankQuestionSerializer(QuestionContentSerializer):
+    correct_answers = serializers.ListField(child=serializers.IntegerField(min_value=0), allow_empty=False)
+
+    class Meta:
+        model = BankQuestion
+        fields = [
+            'id', 'subject', 'topic', 'text', 'kind', 'options', 'correct_answers',
+            'difficulty', 'marks', 'explanation', 'source',
+        ]
+        read_only_fields = ['id', 'source']
+
+
+class BankClassificationSerializer(serializers.Serializer):
+    subject = serializers.CharField(max_length=160)
+    topic = serializers.CharField(max_length=160)
+
+
+class QuestionSerializer(QuestionContentSerializer):
+    correct_answers = serializers.ListField(
+        source='answer_key.correct_answers', child=serializers.IntegerField(min_value=0), allow_empty=False,
+    )
+    explanation = serializers.CharField(
+        source='answer_key.explanation', required=False, allow_blank=True, default='', max_length=5000,
+    )
+
+    class Meta:
+        model = Question
+        fields = [
+            'id', 'position', 'text', 'kind', 'options', 'marks', 'difficulty',
+            'correct_answers', 'explanation', 'source', 'bank_question',
+        ]
+        read_only_fields = ['id', 'position', 'source', 'bank_question']
 
     def create(self, validated_data):
         key = validated_data.pop('answer_key')
