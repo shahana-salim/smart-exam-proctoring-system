@@ -1,0 +1,42 @@
+.academics .academic-sections { margin: 22px 0; }
+.academics .assignments { margin-top: 16px; }
+.academics .assignments td { vertical-align: top; }
+.academics .assignment-entry { border-top: 1px solid #dde7ed; padding-top: 12px; }
+.academics .assignment-entry strong { align-self: center; }
+.academics .tools > label { width: min(100%, 380px); min-width: 0; }
+.academics .academic-tabs, .academics .academic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  align-items: end;
+  gap: 12px;
+  margin: 20px 0;
+}
+.academics .academic-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px;
+}
+.academics .academic-tabs strong { font-size: 22px; }
+.academics .academic-editor { max-width: 900px; }
+.academic-editor .academic-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); margin: 0; }
+.academics .automatic { display: flex; align-items: center; gap: 8px; }
+.academics .automatic input { width: 18px; height: 18px; accent-color: #08726c; }
+.academics label { min-width: 0; }
+.academics select, .academics input { color: inherit; background: white; }
+.academics button:disabled { opacity: .6; cursor: default; }
+.academics table { width: 100%; border-collapse: collapse; background: white; font-size: 15px; }
+.academics th, .academics td { padding: 15px; border-bottom: 1px solid #d5dfe9; }
+.academics th { background: #e6eef4; }
+.academics td:last-child { width: 235px; }
+.academics td span { display: inline-block; }
+.academics [role=status] { color: #065952; margin: 14px 0; }
+@media (max-width: 850px) {
+  .academics thead { display: none; }
+  .academics table, .academics tbody, .academics tr, .academics td { display: block; }
+  .academics table { background: transparent; }
+  .academics tr { background: white; margin-bottom: 12px; padding: 10px; border-radius: 12px; }
+  .academics td, .academics td:last-child { width: auto; padding: 6px; border: none; }
+  .academics .academic-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .academics .academic-tabs button { padding: 10px; flex-wrap: wrap; }
+}

@@ -20,7 +20,7 @@ function Icon({ name }) {
   </svg>;
 }
 
-export default function Dashboard({ user, onLogout, title, sections, checklist, tasks, workspaces }) {
+export default function Dashboard({ user, onLogout, title, sections, checklist, tasks, workspaces, profile }) {
   const [active, setActive] = useState('Overview');
   const [done, setDone] = useState([]);
   const overview = active === 'Overview';
@@ -56,6 +56,7 @@ export default function Dashboard({ user, onLogout, title, sections, checklist, 
                 <dt>Email</dt><dd>{user.email || 'No email provided'}</dd>
                 <dt>Institution</dt><dd>{user.institution}</dd><dt>Role</dt><dd>{title}</dd>
               </dl>
+              {profile}
             </section>
           ) : (
             <div className={overview ? 'portal-columns' : undefined}>
@@ -64,6 +65,7 @@ export default function Dashboard({ user, onLogout, title, sections, checklist, 
                   onManage={() => setActive(label)} />
               ) : <section aria-live="polite">
                 <h2>{label}</h2>
+                {overview && profile}
                 <div className="portal-empty">
                   <Icon name={icon} />
                   <strong>{status}</strong>

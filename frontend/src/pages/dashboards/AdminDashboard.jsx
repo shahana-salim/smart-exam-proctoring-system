@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../api'
 import './Admin.css'
+import Academics from './Academics'
 
 function InstitutionForm({ institution, save, cancel, busy }) {
   return <form className="panel" onSubmit={event => {
@@ -111,7 +112,7 @@ export default function AdminDashboard({ user, onLogout }) {
       <small>PLATFORM MANAGEMENT</small>
       <h1>Administrator Dashboard</h1>
       <nav>
-        {['Institutions', 'Accounts', 'Enquiries'].map(label =>
+        {['Institutions', 'Academic Management', 'Accounts', 'Enquiries'].map(label =>
           <button key={label} disabled={busy} aria-current={tab === label ? 'page' : undefined}
             onClick={() => { setEditing(null); setTab(label); setError(''); setRevision(v => v + 1) }}>{label}</button>)}
       </nav>
@@ -132,6 +133,7 @@ export default function AdminDashboard({ user, onLogout }) {
             <button className="plain" disabled={busy} onClick={() => toggle(item)}>{item.is_active ? 'Deactivate' : 'Reactivate'}</button>
           </article>)}
         </>)}
+      {records && tab === 'Academic Management' && <Academics institutions={records.institutions} />}
       {records && tab === 'Accounts' && <Accounts {...records} busy={busy} mutate={mutate} />}
       {records && tab === 'Enquiries' && <>
         <h2>Institutional enquiries ({records.enquiries.length})</h2>
