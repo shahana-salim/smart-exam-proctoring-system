@@ -3,7 +3,7 @@ import MarksInput from './MarksInput'
 import { marksHint, validMarks } from './marks'
 import { kinds, levels } from './questionTypes'
 
-export default function QuestionEditor({ bank, item, onSave, onCancel, busy, error }) {
+export default function QuestionEditor({ bank, review, item, onSave, onCancel, busy, error }) {
   const [kind, setKind] = useState(item.kind || 'SINGLE')
   const [choices, setChoices] = useState(item.kind === 'TRUE_FALSE' ? ['', ''] : item.options || ['', ''])
   const [answers, setAnswers] = useState(item.correct_answers || [])
@@ -38,6 +38,7 @@ export default function QuestionEditor({ bank, item, onSave, onCancel, busy, err
     <h2>{item.id ? 'Edit question' : 'New question'}</h2>
     <fieldset disabled={busy}>
       <legend>Question details</legend>
+      {review && <label>Topic<input required name="topic" maxLength={160} defaultValue={item.topic} /></label>}
       {bank && <div className="draft-grid">
         <label>Subject<input required name="subject" maxLength={160} defaultValue={item.subject} /></label>
         <label>Topic<input required name="topic" maxLength={160} defaultValue={item.topic} /></label>
@@ -76,8 +77,8 @@ export default function QuestionEditor({ bank, item, onSave, onCancel, busy, err
           onClick={() => remove(i)}>&times;</button>}
       </div>)}
       {!binary && <button type="button" onClick={() => setChoices([...choices, ''])}>Add option</button>}
-      <label>Answer explanation (optional)
-        <textarea name="explanation" rows={2} maxLength={5000} defaultValue={item.explanation} />
+      <label>Answer explanation {review ? '' : '(optional)'}
+        <textarea required={review} name="explanation" rows={2} maxLength={5000} defaultValue={item.explanation} />
       </label>
     </fieldset>
     {(warning || error) && <p role="alert">{warning || error}</p>}

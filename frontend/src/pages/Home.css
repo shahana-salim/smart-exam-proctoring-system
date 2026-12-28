@@ -1,8 +1,11 @@
-.home { text-align: left; background: #fff; color: #415c70; font-size: 16px; line-height: 1.65; }
+.home {
+  --inset: max(5%, (100% - 1360px) / 2);
+  overflow-wrap: anywhere;
+  text-align: left; background: #fff; color: #415c70; font-size: 16px; line-height: 1.65; }
 .home header, .home nav, .home header strong, .home #login {
   display: flex; align-items: center; justify-content: space-between; gap: 18px;
 }
-.home header { padding: 22px 5%; border-bottom: 1px solid #e2eaf0; }
+.home header { padding: 22px var(--inset); border-bottom: 1px solid #e2eaf0; }
 .home header strong { gap: 10px; font-size: 18px; }
 .home header span { background: #123554; color: white; padding: 6px 10px; border-radius: 10px 10px 18px 18px; font-size: 15px; }
 .home strong, .home h1, .home h2, .home h3 { color: #102f4c; font-weight: 720; }
@@ -13,15 +16,15 @@
   padding: 13px 20px; cursor: pointer; font: 650 15px system-ui;
 }
 .home .primary:hover, .home button:hover { background: #095954; }
-.home .intro, .home #enquire { display: grid; grid-template-columns: 1.25fr 1fr; align-items: center; gap: 3%; background: #f0f8f8; }
-.home .intro { padding: 6% 5%; }
+.home .intro, .home #enquire { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: 3%; background: #f0f8f8; }
+.home .intro { padding: clamp(48px, 6vw, 88px) var(--inset); }
 .home svg { width: 100%; max-width: 440px; justify-self: center; }
 .home small { color: #086e68; font-weight: 750; letter-spacing: 1.8px; font-size: 12px; }
 .home h1 { font-size: clamp(36px,4.4vw,54px); line-height: 1.1; margin: 18px 0; letter-spacing: -.045em; }
 .home em { font-style: normal; color: #08756d; }
 .home p { max-width: 465px; margin-bottom: 22px; font-size: 17px; }
-.home section { padding: 52px 5%; }
-.home #login { padding: 26px 5%; background: #102f4c; flex-wrap: wrap; }
+.home section { padding: 52px var(--inset); }
+.home #login { padding: 26px var(--inset); background: #102f4c; flex-wrap: wrap; }
 .home #login strong { color: white; margin-right: auto; font-size: 18px; }
 .home #login button { background: #fff; color: #153753; }
 .home #login button:hover { background: #caeae5; }
@@ -30,7 +33,7 @@
 .home .steps { display: grid; grid-template-columns: repeat(3,1fr); gap: 34px; }
 .home #features article { padding-top: 14px; border-top: 3px solid #a8d6cf; }
 .home #process { border-top: 1px solid #dfe9ef; }
-.home #enquire { grid-template-columns: 1fr 1.1fr; }
+.home #enquire { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
 .home form, .home label { display: grid; gap: 12px; min-width: 0; }
 .home label { gap: 4px; font-weight: 600; color: #183754; font-size: 14px; }
 .home input, .home textarea {
@@ -41,7 +44,7 @@
   .home header strong { font-size: 15px; max-width: 60%; line-height: 1.2; }
   .home nav { order: 3; width: 100%; gap: 6px; }
   .home nav a { font-size: 14px; }
-  .home .intro, .home .steps, .home #enquire { grid-template-columns: 1fr; gap: 20px; }
+  .home .intro, .home .steps, .home #enquire { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .home section { padding: 32px 5%; }
   .home .intro { padding-top: 36px; }
   .home svg { max-width: 245px; }

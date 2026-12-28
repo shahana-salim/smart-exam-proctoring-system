@@ -105,7 +105,7 @@ export default function Home({ onLogin }) {
           <article><small>03</small><h3>Sign in</h3>Choose your role and use your issued credentials to get started.</article>
         </div>
       </section>
-      <Enquiry />
     </main>
+    <footer><Enquiry /></footer>
   </div>
 }

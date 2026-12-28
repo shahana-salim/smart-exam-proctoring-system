@@ -161,6 +161,8 @@ class QuestionViewSet(ExaminerDrafts, viewsets.ViewSet):
         question = get_object_or_404(exam.questions.select_related('answer_key'), pk=pk)
         if question.bank_question_id:
             raise ValidationError('This question is already linked to the bank.')
+        if question.origin_draft_id:
+            raise ValidationError('Save this generated question from its approved review version.')
         classification = BankClassificationSerializer(data=request.data)
         classification.is_valid(raise_exception=True)
         entry = BankQuestionSerializer(data={
@@ -186,7 +188,8 @@ class QuestionViewSet(ExaminerDrafts, viewsets.ViewSet):
         entries = self.bank().select_for_update().in_bulk(ids)
         if len(entries) != len(ids):
             raise ValidationError('One or more selected questions are unavailable.')
-        if exam.questions.filter(bank_question_id__in=ids).exists():
+        origins = [row.origin_draft_id for row in entries.values() if row.origin_draft_id]
+        if exam.questions.filter(Q(bank_question_id__in=ids) | Q(origin_draft_id__in=origins)).exists():
             raise ValidationError('A selected question is already in this examination.')
         count = exam.questions.count()
         for position, key in enumerate(ids, start=count + 1):
@@ -195,7 +198,8 @@ class QuestionViewSet(ExaminerDrafts, viewsets.ViewSet):
             snapshot.is_valid(raise_exception=True)
             snapshot.save(
                 examination=exam, position=position, bank_question=entry, source=Question.Source.BANK,
-                source_metadata={'bank_id': key, 'subject': entry.subject, 'topic': entry.topic,
+                origin_draft_id=entry.origin_draft_id,
+                source_metadata={**entry.source_metadata, 'bank_id': key, 'subject': entry.subject, 'topic': entry.topic,
                                  'origin': entry.source},
             )
         self.touch(exam)

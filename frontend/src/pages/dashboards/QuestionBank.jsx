@@ -13,7 +13,7 @@ function choices(rows, field) {
   return values.map(value => <option key={value} value={value}>{value}</option>)
 }
 
-export default function QuestionBank({ institution, existing = [], onImport, onCancel, busy, failure }) {
+export default function QuestionBank({ institution, existing = [], origins = [], onImport, onCancel, busy, failure }) {
   const [rows, setRows] = useState(null)
   const [editor, setEditor] = useState(null)
   const [filters, setFilters] = useState({})
@@ -118,7 +118,7 @@ export default function QuestionBank({ institution, existing = [], onImport, onC
       {!matches.length && <p className="draft-empty">{rows.length ? 'No matching questions.' :
         'Your bank is empty. Create a bank question or save a question from a draft.'}</p>}
       {matches.map(row => {
-        const linked = existing.includes(row.id)
+        const linked = existing.includes(row.id) || (row.origin_draft_id && origins.includes(row.origin_draft_id))
         const index = selected.indexOf(row.id)
         return <article className="question-card" key={row.id}>
           <small>{row.subject} &middot; {row.topic}</small>

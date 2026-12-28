@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 import os
 from pathlib import Path
 from django.core.management.utils import get_random_secret_key
+from dotenv import dotenv_values
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -165,3 +166,13 @@ REST_FRAMEWORK = {
 }
 
 SIMPLE_JWT = {'USER_AUTHENTICATION_RULE': 'accounts.authentication.can_use_token'}
+
+
+# Avoid exporting .env secrets to PDF extraction subprocesses.
+_gemini = dotenv_values(BASE_DIR / '.env', interpolate=False)
+GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', _gemini.get('GEMINI_API_KEY') or '').strip()
+GEMINI_MODEL = os.getenv('GEMINI_MODEL', _gemini.get('GEMINI_MODEL') or 'gemini-3.8-flash').strip()
+GEMINI_FREE_TIER_CONFIRMED = os.getenv(
+    'GEMINI_FREE_TIER_CONFIRMED', _gemini.get('GEMINI_FREE_TIER_CONFIRMED') or 'false'
+).lower() == 'true'
+del _gemini

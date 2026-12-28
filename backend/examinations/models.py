@@ -110,6 +110,8 @@ class QuestionContent(models.Model):
 
 
 class BankQuestion(QuestionContent):
+    # Durable provenance survives removal of the source PDF and its review history.
+    origin_draft_id = models.PositiveBigIntegerField(null=True, unique=True, editable=False)
     creator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     institution = models.ForeignKey('accounts.Institution', on_delete=models.PROTECT)
     subject = models.CharField(max_length=160)
@@ -131,6 +133,7 @@ class BankQuestion(QuestionContent):
 
 
 class Question(QuestionContent):
+    origin_draft_id = models.PositiveBigIntegerField(null=True, editable=False)
     # The link prevents repeat imports. Content and grading never read through it.
     bank_question = models.ForeignKey('BankQuestion', null=True, blank=True, on_delete=models.SET_NULL)
     # Store a draft-specific snapshot so later source changes cannot alter this exam.
@@ -142,6 +145,7 @@ class Question(QuestionContent):
     class Meta:
         ordering = ['position']
         constraints = [
+            models.UniqueConstraint(fields=['examination', 'origin_draft_id'], name='one_generated_copy_per_exam'),
             models.UniqueConstraint(fields=['examination', 'bank_question'], name='one_bank_copy_per_exam'),
             models.UniqueConstraint(fields=['examination', 'position'], name='unique_question_position'),
             models.CheckConstraint(condition=models.Q(marks__gt=0), name='positive_question_marks'),
@@ -153,3 +157,102 @@ class AnswerKey(models.Model):
     # Zero-based indexes into the ordered list of plain option strings.
     correct_answers = models.JSONField()
     explanation = models.TextField(blank=True, max_length=5000)
+
+
+class StudyMaterial(models.Model):
+    class Status(models.TextChoices):
+        EXTRACTED = 'EXTRACTED', 'Extracted'
+        PARTIAL = 'PARTIAL', 'Partial extraction'
+
+    creator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    institution = models.ForeignKey('accounts.Institution', on_delete=models.PROTECT)
+    filename = models.CharField(max_length=255)
+    # No storage URL. The bounded original is private and deleted with this row.
+    original = models.BinaryField()
+    page_count = models.PositiveIntegerField()
+    status = models.CharField(max_length=12, choices=Status.choices)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+    subject = models.CharField(max_length=160, blank=True)
+    topic = models.CharField(max_length=160, blank=True)
+    question_count = models.PositiveIntegerField(default=5, validators=[MinValueValidator(1)])
+    kind = models.CharField(max_length=12, choices=[*Question.Kind.choices, ("MIXED", "Mixed")], default=Question.Kind.SINGLE)
+    difficulty = models.CharField(max_length=10, choices=[*Question.Difficulty.choices, ("MIXED", "Mixed")],
+                                  default=Question.Difficulty.MEDIUM)
+    marks_per_question = models.DecimalField(
+        max_digits=8, decimal_places=2, default=Decimal('1'), validators=[validate_marks],
+    )
+
+    class Meta:
+        ordering = ['-uploaded_at', '-pk']
+        indexes = [models.Index(fields=['institution', 'creator'])]
+
+
+class MaterialPage(models.Model):
+    material = models.ForeignKey(StudyMaterial, related_name='pages', on_delete=models.CASCADE)
+    number = models.PositiveIntegerField()
+    text = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ['number']
+        constraints = [
+            models.UniqueConstraint(fields=['material', 'number'], name='unique_material_page'),
+        ]
+
+
+class GenerationRun(models.Model):
+    class Status(models.TextChoices):
+        RUNNING = 'RUNNING', 'Generating'
+        COMPLETE = 'COMPLETE', 'Complete'
+        FAILED = 'FAILED', 'Failed'
+
+    material = models.ForeignKey(StudyMaterial, related_name='runs', on_delete=models.CASCADE)
+    preferences = models.JSONField()
+    provider = models.CharField(max_length=40)
+    model_name = models.CharField(max_length=100)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.RUNNING)
+    progress = models.PositiveIntegerField(default=0)
+    error = models.CharField(max_length=320, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-pk']
+        constraints = [
+            models.UniqueConstraint(fields=['material'], condition=models.Q(status='RUNNING'),
+                                    name='one_running_generation_per_pdf'),
+        ]
+
+
+class GeneratedDraft(QuestionContent):
+    class Review(models.TextChoices):
+        PENDING = 'PENDING', 'Awaiting review'
+        REJECTED = 'REJECTED', 'Rejected'
+        APPROVED = 'APPROVED', 'Approved'
+
+    run = models.ForeignKey(GenerationRun, related_name='drafts', on_delete=models.CASCADE)
+    topic = models.CharField(max_length=160)
+    correct_answers = models.JSONField()
+    explanation = models.TextField(max_length=5000)
+    references = models.JSONField()
+    revision = models.PositiveIntegerField(default=1)
+    origin = models.CharField(max_length=16, default='ORIGINAL')
+    revision_metadata = models.JSONField(default=dict, blank=True)
+    regenerating_at = models.DateTimeField(null=True, blank=True)
+    review_status = models.CharField(max_length=12, choices=Review.choices, default=Review.PENDING)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['pk']
+
+
+class DraftVersion(models.Model):
+    draft = models.ForeignKey(GeneratedDraft, related_name='versions', on_delete=models.CASCADE)
+    revision = models.PositiveIntegerField()
+    snapshot = models.JSONField()
+    archived_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['revision']
+        constraints = [
+            models.UniqueConstraint(fields=['draft', 'revision'], name='unique_draft_revision'),
+        ]

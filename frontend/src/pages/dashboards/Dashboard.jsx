@@ -2,6 +2,7 @@ import { useState } from 'react';
 import './Dashboard.css';
 
 const paths = {
+  document: 'M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6 M9 16h6',
   grid: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   calendar: 'M3 5h18v16H3z M7 3v5m10-5v5M3 11h18M8 16h3',
   clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2',

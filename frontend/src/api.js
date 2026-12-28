@@ -7,10 +7,11 @@ export function logout() {
 
 export async function api(path, { method = 'GET', data, publicRequest = false, signal } = {}) {
   const headers = {}
-  if (data) headers['Content-Type'] = 'application/json'
+  const multipart = data instanceof FormData
+  if (data && !multipart) headers['Content-Type'] = 'application/json'
   if (!publicRequest) headers.Authorization = 'Bearer ' + localStorage.getItem('access')
   const send = () => fetch(base + path, {
-    method, headers, signal, body: data && JSON.stringify(data),
+    method, headers, signal, body: multipart ? data : data && JSON.stringify(data),
   })
   let response = await send()
   const refresh = localStorage.getItem('refresh')

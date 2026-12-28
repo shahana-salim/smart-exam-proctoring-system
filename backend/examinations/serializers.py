@@ -79,9 +79,9 @@ class BankQuestionSerializer(QuestionContentSerializer):
         model = BankQuestion
         fields = [
             'id', 'subject', 'topic', 'text', 'kind', 'options', 'correct_answers',
-            'difficulty', 'marks', 'explanation', 'source',
+            'difficulty', 'marks', 'explanation', 'source', 'origin_draft_id',
         ]
-        read_only_fields = ['id', 'source']
+        read_only_fields = ['id', 'source', 'origin_draft_id']
 
 
 class BankClassificationSerializer(serializers.Serializer):
@@ -101,9 +101,9 @@ class QuestionSerializer(QuestionContentSerializer):
         model = Question
         fields = [
             'id', 'position', 'text', 'kind', 'options', 'marks', 'difficulty',
-            'correct_answers', 'explanation', 'source', 'bank_question',
+            'correct_answers', 'explanation', 'source', 'bank_question', 'origin_draft_id',
         ]
-        read_only_fields = ['id', 'position', 'source', 'bank_question']
+        read_only_fields = ['id', 'position', 'source', 'bank_question', 'origin_draft_id']
 
     def create(self, validated_data):
         key = validated_data.pop('answer_key')

@@ -93,6 +93,7 @@ export default function Questions({ exam, onBack, onRefresh }) {
   }
 
   if (importing) return <QuestionBank institution={exam.title} existing={items.map(q => q.bank_question)}
+    origins={items.map(q => q.origin_draft_id)}
     busy={busy} failure={error} onCancel={() => { setImporting(false); setError('') }}
     onImport={ids => mutate('import/', 'POST', { ids })} />
 
@@ -150,7 +151,7 @@ export default function Questions({ exam, onBack, onRefresh }) {
             <div className="draft-bar">
               <button disabled={busy || i === 0} onClick={() => move(i, -1)}>Move up</button>
               <button disabled={busy || i === items.length - 1} onClick={() => move(i, 1)}>Move down</button>
-              {q.bank_question ? <small>In question bank</small> :
+              {q.bank_question ? <small>In question bank</small> : q.origin_draft_id ? <small>Approved AI copy</small> :
                 <button disabled={busy || !validMarks(q.marks)} onClick={() => {
                   setError('')
                   setSaving(q)

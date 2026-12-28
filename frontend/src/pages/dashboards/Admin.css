@@ -20,11 +20,11 @@
 .operator article, .operator .panel {
   padding: 22px; margin-top: 14px; border: 1px solid #dde7ed; background: white; border-radius: 14px;
 }
-.operator p { margin-top: 6px; color: #49637a; white-space: pre-line; }
+.operator p { max-width: 80ch; margin-top: 6px; color: #49637a; white-space: pre-line; }
 .operator .active, .operator .inactive { font-size: 14px; border-radius: 16px; padding: 4px 12px; background: #d9f5ef; color: #065952; }
 .operator .inactive, .operator [role=alert] { color: #913b1c; background: #ffeddf; }
 .operator [role=alert] { padding: 12px; margin-bottom: 16px; }
-.operator form, .operator .panel { display: grid; gap: 15px; max-width: 560px; }
+.operator form, .operator .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 15px; max-width: 560px; }
 .operator label { display: grid; gap: 5px; font-size: 14px; font-weight: 600; }
 .operator input, .operator select { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; padding: 12px; border: 1px solid #bccdda; border-radius: 7px; }
 .operator code { background: #eef6fa; color: #103557; display: block; padding: 12px; }

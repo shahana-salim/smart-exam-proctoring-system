@@ -1,0 +1,19 @@
+.review { margin-top: 18px; }
+.review-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.review-row button { padding: 10px 13px; }
+.review-counts button[aria-pressed=true] { background: #2752bc; color: white; }
+.review-status { font-weight: 650; background: #fff1cf; color: #75420c; border-radius: 20px; padding: 4px 12px; }
+.review-status.APPROVED { background: #dff5ef; color: #056456; }
+.review-status.REJECTED { background: #fff0f0; color: #a22c32; }
+.review-tools, .review .previous, .review .question-card > form {
+  padding: 14px; background: #f4f7fc; border-radius: 12px; margin: 14px 0;
+}
+.review .previous > div { border-top: 1px solid #dce6f2; margin-top: 12px; }
+.review .review-tools .review-row:first-child { margin-top: 0; }
+.review button:disabled { cursor: not-allowed; }
+.review [role=status] { background: #edf9f4; padding: 12px; border-radius: 10px; }
+.review .question-card { max-width: 95ch; }
+@media (max-width: 540px) {
+  .review-row button { padding: 9px; font-size: 13px; }
+  .review-tools, .review .previous, .review .question-card > form { padding: 10px; }
+}
