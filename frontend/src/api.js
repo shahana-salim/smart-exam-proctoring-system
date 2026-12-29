@@ -5,6 +5,10 @@ export function logout() {
   localStorage.removeItem('refresh')
 }
 
+function messages(value) {
+  return value && typeof value === 'object' ? Object.values(value).flatMap(messages) : [value]
+}
+
 export async function api(path, { method = 'GET', data, publicRequest = false, signal } = {}) {
   const headers = {}
   const multipart = data instanceof FormData
@@ -26,7 +30,7 @@ export async function api(path, { method = 'GET', data, publicRequest = false, s
   }
   const result = await response.json().catch(() => null)
   if (!response.ok) {
-    const error = new Error(result ? Object.values(result).flat().join(' ') : 'Request failed. Please retry.')
+    const error = new Error(result ? messages(result).join(' ') : 'Request failed. Please retry.')
     error.status = response.status
     throw error
   }

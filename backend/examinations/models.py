@@ -28,7 +28,9 @@ class Examination(models.Model):
     )
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
     title = models.CharField(max_length=200)
-    subject = models.CharField(max_length=160)
+    subject = models.CharField(max_length=160, blank=True)  # Original text on pre-academic drafts.
+    academic_subject = models.ForeignKey('academics.Subject', null=True, blank=True, on_delete=models.PROTECT)
+    allocations = models.ManyToManyField('academics.Allocation', blank=True)
     description = models.TextField(blank=True)
     instructions = models.TextField(blank=True)
     start_time = models.DateTimeField()
@@ -81,6 +83,21 @@ class Examination(models.Model):
     def save(self, *args, **kwargs):
         self.clean()
         return super().save(*args, **kwargs)
+
+
+class CandidateAssignment(models.Model):
+    examination = models.ForeignKey(Examination, on_delete=models.CASCADE, related_name='assignments')
+    candidate = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    enrollment = models.ForeignKey('academics.Enrollment', on_delete=models.PROTECT)
+    allocation = models.ForeignKey('academics.Allocation', on_delete=models.PROTECT)
+    assigned_at = models.DateTimeField(auto_now_add=True)
+    removed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['examination', 'candidate'], condition=models.Q(removed_at=None),
+                                    name='one_current_exam_candidate'),
+        ]
 
 
 class QuestionContent(models.Model):

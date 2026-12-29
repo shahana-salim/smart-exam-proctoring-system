@@ -21,7 +21,7 @@ class ExaminationTests(APITestCase):
         self.authenticate(self.owner)
         start = timezone.now().replace(microsecond=0) + timedelta(days=2)
         self.data = {
-            'title': 'Final assessment', 'subject': 'Networks',
+            'title': 'Final assessment',
             'description': 'Written test', 'instructions': 'Read all questions.',
             'start_time': start.isoformat(), 'end_time': (start + timedelta(hours=2)).isoformat(),
             'duration_minutes': 120, 'pass_marks': '24.50', 'randomize_questions': True,

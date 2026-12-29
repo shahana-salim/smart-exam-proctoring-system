@@ -20,7 +20,7 @@
 .drafts legend { font-weight: 650; padding: 0 10px 0 0; font-size: 16px; }
 .draft-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 18px; }
 .drafts label { display: grid; gap: 6px; margin: 14px 0 0; font-size: 14px; font-weight: 550; min-width: 0; }
-.drafts input:not([type=checkbox]), .drafts textarea {
+.drafts input:not([type=checkbox]), .drafts textarea, .drafts select {
   box-sizing: border-box; width: 100%; height: auto; min-width: 0; font: 16px system-ui;
   border: 1px solid #b8c9df; border-radius: 8px; padding: 10px; color: #1b3156; resize: vertical;
 }
@@ -33,3 +33,10 @@
 }
 .drafts .invalid-mark { color: #953b15; font-weight: 600; }
 .drafts input[aria-invalid=true] { border-color: #b54b1b; }
+.drafts select { background: white; }
+.drafts .exam-roster legend { font-size: 20px; margin-bottom: 12px; }
+.drafts .candidate-list { max-height: 420px; overflow-y: auto; margin-top: 14px; }
+.drafts .candidate-list label { padding: 12px 6px; margin: 0; border-top: 1px solid #dae4ef; gap: 12px; }
+.drafts .candidate-list span { display: block; min-width: 0; overflow-wrap: anywhere; }
+.drafts .candidate-list span span { font-weight: 400; margin-top: 4px; }
+.drafts .preference input { flex: none; }

@@ -1,5 +1,6 @@
-from django.db import transaction
-from django.db.models import Count, F, Q, Sum
+from django.db import IntegrityError, transaction
+from django.db.models import Count, F, Q, Sum, OuterRef, Subquery
+from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status, viewsets
@@ -7,10 +8,11 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from accounts.models import User
+from accounts.models import Institution, User
 from accounts.permissions import HasRole
 
-from .models import BankQuestion, Examination, Question
+from .models import BankQuestion, CandidateAssignment, Examination, Question
+from .assignment import authorized, option, roster, change_roster
 from .serializers import (
     BankClassificationSerializer, BankQuestionSerializer, CandidateQuestionSerializer,
     ExaminationSerializer, QuestionOrderSerializer,
@@ -71,9 +73,45 @@ class ExaminationViewSet(ExaminerDrafts, viewsets.ModelViewSet):
     serializer_class = ExaminationSerializer
 
     def get_queryset(self):
-        return self.drafts().annotate(
+        counts = CandidateAssignment.objects.filter(
+            examination_id=OuterRef('pk'), removed_at=None
+        ).values('examination_id').annotate(n=Count('pk')).values('n')
+        return self.drafts().select_related('academic_subject').prefetch_related('allocations__batch').annotate(
+            assigned_count=Coalesce(Subquery(counts), 0),
             question_count=Count('questions'), total_marks=Sum('questions__marks', default=0),
         )
+
+    def lock_scope(self, pk=None):
+        # Academic updates also lock this institution. Lock the draft before reading its roster.
+        get_object_or_404(Institution.objects.select_for_update(), pk=self.request.user.institution_id, is_active=True)
+        if pk is not None:
+            return get_object_or_404(self.drafts().select_for_update(), pk=pk)
+
+    @transaction.atomic
+    def create(self, request, *args, **kwargs):
+        self.lock_scope()
+        return super().create(request, *args, **kwargs)
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        self.lock_scope(kwargs['pk'])
+        return super().update(request, *args, **kwargs)
+
+    @action(detail=False, methods=['get'], url_path='academic-options')
+    def academic_options(self, request):
+        return Response([option(row) for row in authorized(request.user)])
+
+    @action(detail=True, methods=['get', 'post'])
+    def candidates(self, request, pk=None):
+        if request.method == 'GET':
+            return Response(roster(get_object_or_404(self.drafts(), pk=pk), request.user))
+        try:
+            with transaction.atomic():
+                exam = self.lock_scope(pk)
+                change_roster(exam, request.user, request.data)
+                return Response(roster(exam, request.user))
+        except IntegrityError:
+            raise ValidationError('Conflicting assignment. Refresh and check for duplicates.')
 
     def perform_create(self, serializer):
         user = self.request.user

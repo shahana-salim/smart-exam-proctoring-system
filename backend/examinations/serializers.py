@@ -2,15 +2,46 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from .models import AnswerKey, BankQuestion, Examination, Question
+from .assignment import Target, set_target
 
 
 class ExaminationSerializer(serializers.ModelSerializer):
+    target = Target(write_only=True, required=False)
+    subject = serializers.SerializerMethodField()
+    original_subject = serializers.CharField(source='subject', read_only=True)
+    academic_subject = serializers.PrimaryKeyRelatedField(read_only=True)
+    batches = serializers.SerializerMethodField()
+    assigned_count = serializers.IntegerField(read_only=True, default=0)
+
+    def get_subject(self, exam):
+        return exam.academic_subject.name if exam.academic_subject_id else exam.subject
+
+    def get_batches(self, exam):
+        return [{'allocation': row.pk, 'id': row.batch_id, 'name': row.batch.name}
+                for row in exam.allocations.all()]
+
+    def create(self, validated_data):
+        target = validated_data.pop('target', None)
+        exam = super().create({**validated_data, 'academic_subject_id': target and target['subject']})
+        if target:
+            set_target(exam, target)
+        return exam
+
+    def update(self, instance, validated_data):
+        target = validated_data.pop('target', None)
+        if target:
+            instance.academic_subject_id = target['subject']
+            set_target(instance, target)
+            instance.assigned_count = instance.assignments.filter(removed_at=None).count()
+        return super().update(instance, validated_data)
+
     question_count = serializers.IntegerField(read_only=True, default=0)
     total_marks = serializers.DecimalField(max_digits=18, decimal_places=2, read_only=True, default=0)
 
     class Meta:
         model = Examination
         fields = [
+            'target', 'academic_subject', 'original_subject', 'batches', 'assigned_count',
             'id', 'creator', 'institution', 'status', 'question_count', 'total_marks', 'title', 'subject', 'description',
             'instructions', 'start_time', 'end_time', 'duration_minutes', 'pass_marks',
             'randomize_questions', 'randomize_options', 'auto_submit', 'webcam_monitoring',
@@ -28,7 +59,7 @@ class ExaminationSerializer(serializers.ModelSerializer):
         start = attrs.get('start_time', getattr(self.instance, 'start_time', None))
         end = attrs.get('end_time', getattr(self.instance, 'end_time', None))
         minutes = attrs.get('duration_minutes', getattr(self.instance, 'duration_minutes', None))
-        if start <= timezone.now():
+        if start <= timezone.now() and (not self.instance or start != self.instance.start_time):
             errors['start_time'] = 'Choose a future start time.'
         if end <= start:
             errors['end_time'] = 'End time must be after start time.'

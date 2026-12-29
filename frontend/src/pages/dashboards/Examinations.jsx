@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../api'
 import './Examinations.css'
 import Questions from './Questions'
+import CandidateAssignment, { AcademicSelection } from './CandidateAssignment'
 
 const path = 'examinations/'
 const settings = {
@@ -26,21 +27,23 @@ function localInput(value) {
 
 function DraftForm({ exam, save, cancel, busy, error }) {
   const [warning, setWarning] = useState('')
+  const [target, change] = useState(null)
   function submit(event) {
     event.preventDefault()
     const data = Object.fromEntries(new FormData(event.currentTarget))
     if (!validMarks(data.pass_marks)) return setWarning(marksHint)
     const start = new Date(data.start_time)
     const end = new Date(data.end_time)
-    if (start <= new Date()) return setWarning('Choose a future start time.')
+    if (start <= new Date() && data.start_time !== localInput(exam.start_time)) return setWarning('Choose a future start time.')
     if (end <= start) return setWarning('End time must be after start time.')
     if (end - start < Number(data.duration_minutes) * 60000) {
       return setWarning('Duration cannot exceed the examination window.')
     }
-    if (!data.title.trim() || !data.subject.trim()) return setWarning('Enter a title and subject.')
+    if (!data.title.trim()) return setWarning('Enter a title.')
     setWarning('')
-    data.start_time = start.toISOString()
-    data.end_time = end.toISOString()
+    data.start_time = data.start_time === localInput(exam.start_time) ? exam.start_time : start.toISOString()
+    data.end_time = data.end_time === localInput(exam.end_time) ? exam.end_time : end.toISOString()
+    if (target) data.target = target
     for (const key of Object.keys(settings)) data[key] = key in data
     save(data)
   }
@@ -51,11 +54,11 @@ function DraftForm({ exam, save, cancel, busy, error }) {
       <legend>Examination details</legend>
       <div className="draft-grid">
         <label>Examination title<input name="title" required maxLength={200} defaultValue={exam.title} /></label>
-        <label>Subject<input name="subject" required maxLength={160} defaultValue={exam.subject} /></label>
       </div>
       <label>Description<textarea name="description" rows={2} defaultValue={exam.description} /></label>
       <label>Candidate instructions<textarea name="instructions" rows={3} defaultValue={exam.instructions} /></label>
     </fieldset>
+    <AcademicSelection {...{ exam, target, change }} />
     <fieldset disabled={busy}>
       <legend>Proposed examination window</legend>
       <p>Times are shown in {zone}. Saving a draft does not schedule it.</p>
@@ -90,7 +93,10 @@ function Summary({ exam }) {
     <span className="draft-tag">Draft</span>
     <h2>{exam.title}</h2>
     <dl>
-      <dt>Subject</dt><dd>{exam.subject}</dd>
+      <dt>Academic subject</dt><dd>{exam.academic_subject ? exam.subject : 'Not linked'}</dd>
+      {exam.original_subject && <><dt>Original subject</dt><dd>{exam.original_subject}</dd></>}
+      <dt>Selected batches</dt><dd>{exam.batches.map(row => row.name).join(', ') || 'None selected'}</dd>
+      <dt>Assigned candidates</dt><dd>{exam.assigned_count}</dd>
       <dt>Description</dt><dd>{exam.description || 'No description'}</dd>
       <dt>Candidate instructions</dt><dd>{exam.instructions || 'No instructions'}</dd>
       <dt>Proposed window ({zone})</dt>
@@ -138,6 +144,17 @@ export default function Examinations({ overview, institution, onManage }) {
     setNotice('')
     setBusy(true)
     try {
+      if (item.id && data?.target) {
+        const { rows } = await api(path + item.id + '/candidates/')
+        const affected = rows.filter(row => row.assignment && !data.target.allocations.includes(row.allocation))
+        if (affected.length) {
+          const names = affected.slice(0, 10).map(row => row.name + ' · ' + row.roll + ' · ' + row.batch)
+          if (affected.length > 10) names.push('And ' + (affected.length - 10) + ' more')
+          if (!window.confirm('Saving will remove ' + affected.length + ' incompatible assignment(s):\n' +
+            names.join('\n') + '\nContinue?')) return
+          data.target = { ...data.target, confirm_removals: affected.map(row => row.assignment) }
+        }
+      }
       const result = await api(item.id ? path + item.id + '/' : path, { method, data })
       if (method === 'GET') return show(result)
       const remaining = list.filter(entry => entry.id !== item.id)
@@ -181,11 +198,11 @@ export default function Examinations({ overview, institution, onManage }) {
       {!overview && list.length > 0 && <input type="search" placeholder="Search by title or subject"
         aria-label="Search drafts" value={query} onChange={e => setQuery(e.target.value)} />}
       {!matches.length && <p className="draft-empty">{list.length ? 'No matching drafts.' :
-        'No drafts yet. Start with an examination title, subject and proposed dates.'}</p>}
+        'No drafts yet. Start with an examination title and proposed dates.'}</p>}
       {matches.slice(0, overview ? 3 : undefined).map(item => <article key={item.id}>
         <div>
           <strong>{item.title}</strong>
-          <p>{item.subject} &middot; {item.duration_minutes} min</p>
+          <p>{item.subject || 'Subject not linked'} &middot; {item.duration_minutes} min</p>
           <small>{formatDate(item.start_time)} &middot; {zone}</small>
         </div>
         {overview ? <span className="draft-tag">Draft</span> :
@@ -209,6 +226,7 @@ export default function Examinations({ overview, institution, onManage }) {
             if (window.confirm('Permanently delete the draft "' + exam.title + '"?')) request('DELETE', exam)
           }}>Delete draft</button>
         </div>
+        <CandidateAssignment key={exam.id} exam={exam} onRefresh={refreshExam} />
       </>)}
     {!overview && <p className="draft-note">Publishing is disabled. A final exam will need sufficient marks and authorized candidate assignments.</p>}
   </section>
