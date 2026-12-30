@@ -40,3 +40,10 @@
 .drafts .candidate-list span { display: block; min-width: 0; overflow-wrap: anywhere; }
 .drafts .candidate-list span span { font-weight: 400; margin-top: 4px; }
 .drafts .preference input { flex: none; }
+
+.readiness { border-top: 1px solid #dbe5ef; padding: 16px 0; }
+.readiness .pass { color: #076d5c; }
+.readiness .issue { color: #932c2e; }
+.readiness button { margin: 10px 10px 0 0; }
+.readiness button:disabled { cursor: not-allowed; }
+.drafts .instructions { white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -100,7 +100,7 @@ class ExaminationTests(APITestCase):
             data = {key: value}
             self.assertEqual(self.client.post(self.url, {**self.data, **data}, format='json').status_code, 400)
             self.assertEqual(self.client.patch(self.detail, data, format='json').status_code, 400)
-        self.assertEqual(self.client.post(self.detail + 'publish/').status_code, 404)
+        self.assertEqual(self.client.post(self.detail + 'publish/').status_code, 400)
         self.assertEqual(Examination.objects.get().status, 'DRAFT')
 
     def test_future_states_are_protected(self):

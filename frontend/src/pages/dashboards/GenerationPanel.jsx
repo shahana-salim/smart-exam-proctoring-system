@@ -51,7 +51,7 @@ export default function GenerationPanel({ material, dirty, busy, setBusy }) {
 
   useEffect(() => {
     const controller = new AbortController()
-    api('examinations/', { signal: controller.signal }).then(setExams).catch(err => {
+    api('examinations/', { signal: controller.signal }).then(rows => setExams(rows.filter(row => row.status === 'DRAFT'))).catch(err => {
       if (!controller.signal.aborted) setError(err.message)
     })
     return () => controller.abort()

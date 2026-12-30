@@ -1,5 +1,5 @@
 from django.db import IntegrityError, transaction
-from django.db.models import Count, F, Q, Sum, OuterRef, Subquery
+from django.db.models import Prefetch, Count, F, Q, Sum, OuterRef, Subquery
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -16,7 +16,7 @@ from .assignment import authorized, option, roster, change_roster
 from .serializers import (
     BankClassificationSerializer, BankQuestionSerializer, CandidateQuestionSerializer,
     ExaminationSerializer, QuestionOrderSerializer,
-    QuestionSerializer,
+    QuestionSerializer, AssignedExamSerializer, readiness,
 )
 
 
@@ -25,10 +25,13 @@ class ExaminerDrafts:
     allowed_roles = (User.Role.EXAMINER,)
 
     def drafts(self):
+        return self.owned().filter(status=Examination.Status.DRAFT)
+
+    def owned(self):
         user = self.request.user
         return Examination.objects.filter(
             creator=user, institution_id=user.institution_id,
-            institution__is_active=True, status=Examination.Status.DRAFT,
+            institution__is_active=True,
         )
 
 
@@ -76,7 +79,17 @@ class ExaminationViewSet(ExaminerDrafts, viewsets.ModelViewSet):
         counts = CandidateAssignment.objects.filter(
             examination_id=OuterRef('pk'), removed_at=None
         ).values('examination_id').annotate(n=Count('pk')).values('n')
-        return self.drafts().select_related('academic_subject').prefetch_related('allocations__batch').annotate(
+        rows = self.drafts()
+        if self.action in ('list', 'retrieve', 'publish', 'unpublish'):
+            rows = self.owned().filter(Q(status='DRAFT') | Q(status='SCHEDULED', published_at__isnull=False))
+        return rows.select_related(
+            'academic_subject__semester__programme__department', 'creator', 'institution'
+        ).prefetch_related(
+            'allocations__batch',
+            Prefetch('questions', queryset=Question.objects.filter(
+                examination__status=Examination.Status.DRAFT
+            ).select_related('answer_key')),
+        ).annotate(
             assigned_count=Coalesce(Subquery(counts), 0),
             question_count=Count('questions'), total_marks=Sum('questions__marks', default=0),
         )
@@ -96,6 +109,49 @@ class ExaminationViewSet(ExaminerDrafts, viewsets.ModelViewSet):
     def update(self, request, *args, **kwargs):
         self.lock_scope(kwargs['pk'])
         return super().update(request, *args, **kwargs)
+
+    @transaction.atomic
+    def destroy(self, request, *args, **kwargs):
+        self.lock_scope(kwargs['pk'])
+        return super().destroy(request, *args, **kwargs)
+
+    @action(detail=True, methods=['post'])
+    @transaction.atomic
+    def publish(self, request, pk=None):
+        exam = self.lock_scope(pk)
+        self.check_revision(request, exam)
+        report = readiness(exam)
+        if not report['ready']:
+            raise ValidationError([row['message'] for row in report['checks'] if not row['passed']])
+        exam.publication = dict(subject=exam.academic_subject.name,
+                                batches=ExaminationSerializer().get_batches(exam),
+                                examiner=exam.creator.get_full_name().strip() or 'Examiner')
+        exam.published_at = timezone.now()
+        if exam.start_time <= exam.published_at:
+            raise ValidationError('The scheduled start has passed.')
+        exam.status = Examination.Status.SCHEDULED
+        exam.save()
+        return self.retrieve(request, pk=pk)
+
+    @staticmethod
+    def check_revision(request, exam):
+        revision = request.data.get('updated_at')
+        if revision and revision != ExaminationSerializer().fields['updated_at'].to_representation(exam.updated_at):
+            raise ValidationError('This exam changed. Reopen the details before confirming.')
+
+    @action(detail=True, methods=['post'])
+    @transaction.atomic
+    def unpublish(self, request, pk=None):
+        self.lock_scope()
+        exam = get_object_or_404(self.owned().select_for_update(), pk=pk)
+        self.check_revision(request, exam)
+        if not exam.can_unpublish:
+            raise ValidationError('Only scheduled examinations without attempts can be unpublished.')
+        exam.status = Examination.Status.DRAFT
+        exam.publication = {}
+        exam.published_at = None
+        exam.save()
+        return self.retrieve(request, pk=pk)
 
     @action(detail=False, methods=['get'], url_path='academic-options')
     def academic_options(self, request):
@@ -246,3 +302,16 @@ class QuestionViewSet(ExaminerDrafts, viewsets.ViewSet):
     @staticmethod
     def touch(exam):
         Examination.objects.filter(pk=exam.pk).update(updated_at=timezone.now())
+
+
+class AssignedExamViewSet(viewsets.ReadOnlyModelViewSet):
+    permission_classes = [HasRole]
+    allowed_roles = (User.Role.CANDIDATE,)
+    serializer_class = AssignedExamSerializer
+
+    def get_queryset(self):
+        return Examination.objects.filter(
+            institution_id=self.request.user.institution_id, institution__is_active=True,
+            assignments__candidate=self.request.user, assignments__removed_at=None,
+            published_at__isnull=False, status=Examination.Status.SCHEDULED,
+        ).annotate(total_marks=Sum('questions__marks')).order_by('start_time', 'pk')

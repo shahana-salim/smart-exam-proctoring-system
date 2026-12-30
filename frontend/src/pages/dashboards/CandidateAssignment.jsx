@@ -89,7 +89,7 @@ export default function CandidateAssignment({ exam, onRefresh }) {
       setRoster(updated)
       select([])
       setNotice(ids.length + (assigned ? ' removed.' : ' assigned.'))
-      onRefresh({ ...exam, assigned_count: updated.rows.filter(row => row.assignment).length })
+      onRefresh(await api('examinations/' + exam.id + '/'))
     } catch (err) {
       setError(err.message)
     } finally {

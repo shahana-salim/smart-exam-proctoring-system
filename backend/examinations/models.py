@@ -4,6 +4,7 @@ from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 
 
 def validate_marks(value):
@@ -27,6 +28,24 @@ class Examination(models.Model):
         'accounts.Institution', on_delete=models.PROTECT, related_name='examinations',
     )
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
+    published_at = models.DateTimeField(null=True, editable=False)
+    publication = models.JSONField(default=dict, editable=False)
+    first_attempt_at = models.DateTimeField(null=True, editable=False)
+
+    @property
+    def lifecycle(self):
+        # Persist the publication state only. Window boundaries need no background job.
+        if self.status != self.Status.SCHEDULED:
+            return self.status
+        now = timezone.now()
+        if now >= self.end_time:
+            return self.Status.COMPLETED
+        return self.Status.ONGOING if now >= self.start_time else self.Status.SCHEDULED
+
+    @property
+    def can_unpublish(self):
+        return bool(self.published_at and self.lifecycle == self.Status.SCHEDULED and not self.first_attempt_at)
+
     title = models.CharField(max_length=200)
     subject = models.CharField(max_length=160, blank=True)  # Original text on pre-academic drafts.
     academic_subject = models.ForeignKey('academics.Subject', null=True, blank=True, on_delete=models.PROTECT)

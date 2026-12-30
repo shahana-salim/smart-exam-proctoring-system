@@ -6,6 +6,7 @@ import './Examinations.css'
 import Questions from './Questions'
 import CandidateAssignment, { AcademicSelection } from './CandidateAssignment'
 
+const labels = { DRAFT: 'Draft', SCHEDULED: 'Scheduled', ONGOING: 'Ongoing', COMPLETED: 'Completed' }
 const path = 'examinations/'
 const settings = {
   randomize_questions: 'Question randomization',
@@ -90,7 +91,7 @@ function DraftForm({ exam, save, cancel, busy, error }) {
 function Summary({ exam }) {
   const selected = Object.entries(settings).filter(([key]) => exam[key]).map(([, label]) => label)
   return <>
-    <span className="draft-tag">Draft</span>
+    <span className="draft-tag">{labels[exam.status]}</span>
     <h2>{exam.title}</h2>
     <dl>
       <dt>Academic subject</dt><dd>{exam.academic_subject ? exam.subject : 'Not linked'}</dd>
@@ -99,7 +100,7 @@ function Summary({ exam }) {
       <dt>Assigned candidates</dt><dd>{exam.assigned_count}</dd>
       <dt>Description</dt><dd>{exam.description || 'No description'}</dd>
       <dt>Candidate instructions</dt><dd>{exam.instructions || 'No instructions'}</dd>
-      <dt>Proposed window ({zone})</dt>
+      <dt>Availability ({zone})</dt>
       <dd>{formatDate(exam.start_time)} &ndash; {formatDate(exam.end_time)}</dd>
       <dt>Duration</dt><dd>{exam.duration_minutes} minutes</dd>
       <dt>Question count</dt><dd>{exam.question_count}</dd>
@@ -117,6 +118,8 @@ export default function Examinations({ overview, institution, onManage }) {
   const [exam, setExam] = useState(null)
   const [editing, setEditing] = useState(false)
   const [questions, setQuestions] = useState(false)
+  const [filter, setFilter] = useState('')
+  const [confirming, setConfirming] = useState(false)
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -131,7 +134,30 @@ export default function Examinations({ overview, institution, onManage }) {
     return () => controller.abort()
   }, [retry])
 
+  // Refresh server-derived states without overwriting an open draft or confirmation.
+  useEffect(() => {
+    if (busy || (exam && exam.status !== 'SCHEDULED' && exam.status !== 'ONGOING')) return
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      if (!exam) {
+        setRetry(value => value + 1)
+        return
+      }
+      api(path + exam.id + '/', { signal: controller.signal }).then(updated => {
+        setExam(updated)
+        setList(items => items.map(row => row.id === updated.id ? updated : row))
+      }).catch(err => {
+        if (!controller.signal.aborted) setError(err.message)
+      })
+    }, 30000)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [exam, busy, retry])
+
   function show(item, edit = false) {
+    setConfirming(false)
     setExam(item)
     setEditing(edit)
     setNotice('')
@@ -139,7 +165,7 @@ export default function Examinations({ overview, institution, onManage }) {
     window.scrollTo(0, 0)
   }
 
-  async function request(method, item, data) {
+  async function request(method, item, data, action = '') {
     setError('')
     setNotice('')
     setBusy(true)
@@ -155,13 +181,14 @@ export default function Examinations({ overview, institution, onManage }) {
           data.target = { ...data.target, confirm_removals: affected.map(row => row.assignment) }
         }
       }
-      const result = await api(item.id ? path + item.id + '/' : path, { method, data })
+      const result = await api(item.id ? path + item.id + '/' + action : path, { method, data })
       if (method === 'GET') return show(result)
       const remaining = list.filter(entry => entry.id !== item.id)
       setList(result ? [result, ...remaining] : remaining)
       setQuery('')
       show(result)
-      setNotice(result ? 'Draft saved.' : 'Draft deleted.')
+      setFilter('')
+      setNotice(action ? (result.status === 'DRAFT' ? 'Returned to draft.' : 'Examination published.') : result ? 'Draft saved.' : 'Draft deleted.')
     } catch (err) {
       setError(err.message)
     } finally {
@@ -179,7 +206,8 @@ export default function Examinations({ overview, institution, onManage }) {
     window.scrollTo(0, 0)
   }} />
 
-  const matches = list?.filter(item => (item.title + ' ' + item.subject)
+  const draft = exam?.status === 'DRAFT'
+  const matches = list?.filter(item => (!filter || item.status === filter) && (item.title + ' ' + item.subject)
     .toLowerCase().includes(query.trim().toLowerCase()))
 
   return <section className="drafts">
@@ -187,17 +215,23 @@ export default function Examinations({ overview, institution, onManage }) {
     {notice && <p role="status">{notice}</p>}
     {error && !editing && <p role="alert">{error}</p>}
     {!list && (error ? <button onClick={() => { setError(''); setRetry(retry + 1) }}>Retry</button>
-      : <p>Loading drafts...</p>)}
+      : <p>Loading examinations...</p>)}
     {list && !exam && <>
       <div className="draft-bar">
-        <h2>My drafts ({list.length})</h2>
+        <h2>My examinations ({list.length})</h2>
         <button className="save" onClick={overview ? onManage : () => show({}, true)}>
-          {overview ? 'Manage drafts' : 'New examination'}
+          {overview ? 'Manage examinations' : 'New examination'}
         </button>
       </div>
+      {!overview && <label>Filter by status
+        <select value={filter} onChange={e => setFilter(e.target.value)}>
+          <option value="">All statuses</option>
+          {Object.entries(labels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+      </label>}
       {!overview && list.length > 0 && <input type="search" placeholder="Search by title or subject"
-        aria-label="Search drafts" value={query} onChange={e => setQuery(e.target.value)} />}
-      {!matches.length && <p className="draft-empty">{list.length ? 'No matching drafts.' :
+        aria-label="Search examinations" value={query} onChange={e => setQuery(e.target.value)} />}
+      {!matches.length && <p className="draft-empty">{list.length ? 'No matching examinations.' :
         'No drafts yet. Start with an examination title and proposed dates.'}</p>}
       {matches.slice(0, overview ? 3 : undefined).map(item => <article key={item.id}>
         <div>
@@ -205,15 +239,45 @@ export default function Examinations({ overview, institution, onManage }) {
           <p>{item.subject || 'Subject not linked'} &middot; {item.duration_minutes} min</p>
           <small>{formatDate(item.start_time)} &middot; {zone}</small>
         </div>
-        {overview ? <span className="draft-tag">Draft</span> :
-          <button disabled={busy} onClick={() => request('GET', item)}>View draft &rarr;</button>}
+        <small>{item.assigned_count} assigned {item.readiness && (item.readiness.ready ? ' / Ready to publish' : ' / Needs attention')}</small>
+        <span className="draft-tag">{labels[item.status]}</span>
+        {!overview &&
+          <button disabled={busy} onClick={() => request('GET', item)}>View details &rarr;</button>}
       </article>)}
     </>}
     {exam && (editing ?
       <DraftForm exam={exam} busy={busy} error={error} cancel={() => show(exam.id ? exam : null)}
         save={data => request(exam.id ? 'PUT' : 'POST', exam, data)} /> :
       <>
+        {confirming && <h2>Confirm publication</h2>}
         <Summary exam={exam} />
+        {confirming ? <>
+          <p>Publishing locks these details and shows the examination to assigned candidates.</p>
+          <div className="draft-bar">
+            <button className="save" disabled={busy} onClick={() =>
+              request('POST', exam, { updated_at: exam.updated_at }, 'publish/')}>Confirm publication</button>
+            <button disabled={busy} onClick={() => setConfirming(false)}>Cancel</button>
+          </div>
+        </> : <>
+        {draft ? <section className="readiness">
+          <h3>Publishing readiness</h3>
+          {exam.readiness.checks.map(row => <p key={row.label} className={row.passed ? 'pass' : 'issue'}>
+            <strong>{row.passed ? 'Passed' : 'Incomplete'} &middot; {row.label}</strong> {row.message}
+          </p>)}
+          <button className="save" disabled={busy || !exam.readiness.ready} onClick={() => {
+            setConfirming(true)
+            window.scrollTo(0, 0)
+          }}>Publish Examination</button>
+          <button disabled={busy} onClick={() => request('GET', exam)}>Refresh checks</button>
+        </section> : <p>Published {formatDate(exam.published_at)} &middot; Editing locked</p>}
+        <div className="draft-bar">
+          <button disabled={busy} onClick={() => show(null)}>All examinations</button>
+          {exam.can_unpublish && <button disabled={busy} onClick={() => {
+            if (window.confirm('Hide this examination from candidates and return it to draft?'))
+              request('POST', exam, { updated_at: exam.updated_at }, 'unpublish/')
+          }}>Unpublish</button>}
+        </div>
+        {draft && <>
         <div className="draft-bar">
           <button disabled={busy} className="save" onClick={() => {
             setNotice('')
@@ -221,13 +285,15 @@ export default function Examinations({ overview, institution, onManage }) {
             window.scrollTo(0, 0)
           }}>Manage questions</button>
           <button disabled={busy} onClick={() => show(exam, true)}>Edit draft</button>
-          <button disabled={busy} onClick={() => show(null)}>All drafts</button>
+
           <button disabled={busy} className="remove" onClick={() => {
             if (window.confirm('Permanently delete the draft "' + exam.title + '"?')) request('DELETE', exam)
           }}>Delete draft</button>
         </div>
         <CandidateAssignment key={exam.id} exam={exam} onRefresh={refreshExam} />
+        </>}
+        </>}
       </>)}
-    {!overview && <p className="draft-note">Publishing is disabled. A final exam will need sufficient marks and authorized candidate assignments.</p>}
+
   </section>
 }
