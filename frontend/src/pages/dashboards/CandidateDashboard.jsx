@@ -1,3 +1,4 @@
+import Taking from './Taking'
 import Dashboard from './Dashboard';
 import MyAcademics from './MyAcademics';
 
@@ -11,6 +12,39 @@ const groups = [
   ['ONGOING', 'Available Examinations', 'Ongoing'],
   ['COMPLETED', 'Completed Examinations', 'Completed'],
 ]
+
+function ExamAction({ row }) {
+  const [confirm, setConfirm] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const href = '#exam-' + row.id
+  if (row.attempt_status === 'SUBMITTED') return <strong>Submitted</strong>
+  if (row.attempt_status === 'EXPIRED') return <strong>Time Expired</strong>
+  if (row.attempt_status === 'ACTIVE') return <a href={href}>Resume Examination</a>
+  if (row.status !== 'ONGOING') return <span>Not Attempted</span>
+
+  async function start() {
+    setBusy(true)
+    try {
+      await api('assigned-examinations/' + row.id + '/attempt/', { method: 'POST', data: { confirm: true } })
+      location.hash = href
+    } catch (err) {
+      setError(err.message)
+      setBusy(false)
+    }
+  }
+  if (!confirm) return <button onClick={() => setConfirm(true)}>Start Examination</button>
+  return <div className="exam-rules">
+    <strong>{row.question_count} questions &middot; One attempt</strong>
+    <p>The timer keeps running if you leave. The scheduled end may shorten your time.
+      Only saved answers count, including those marked for review.</p>
+    <p>{row.auto_submit ? 'Saved answers submit automatically at expiry.' :
+      'Submit manually before time runs out. At expiry your attempt closes with saved answers only.'}</p>
+    {error && <p role="alert">{error}</p>}
+    <button disabled={busy} onClick={start}>Confirm start</button>
+    <button disabled={busy} onClick={() => setConfirm(false)}>Cancel</button>
+  </div>
+}
 
 function AssignedExams() {
   const [rows, setRows] = useState(null)
@@ -32,7 +66,7 @@ function AssignedExams() {
   }, [])
 
   return <section className="drafts">
-    <p className="draft-note">Examination taking is not yet available. Times shown in {Intl.DateTimeFormat().resolvedOptions().timeZone}.</p>
+    <p className="draft-note">Times shown in {Intl.DateTimeFormat().resolvedOptions().timeZone}.</p>
     {error && <p role="alert">{error}</p>}
     {!rows && !error && <p>Loading examinations...</p>}
     {rows && groups.map(([status, heading, label]) => {
@@ -49,6 +83,7 @@ function AssignedExams() {
             <p className="instructions">Instructions &middot; {row.instructions || 'None provided'}</p>
           </div>
           <span className="draft-tag">{label}</span>
+          <ExamAction row={row} />
         </article>)}
       </section>
     })}
@@ -61,6 +96,14 @@ const sections = [
 ];
 
 export default function CandidateDashboard(props) {
+  const [hash, setHash] = useState(location.hash)
+  useEffect(() => {
+    const change = () => setHash(location.hash)
+    window.addEventListener('hashchange', change)
+    return () => window.removeEventListener('hashchange', change)
+  }, [])
+  const match = hash.match(/^#exam-(\d+)$/)
+  if (match) return <Taking key={hash} exam={match[1]} />
   return <Dashboard {...props} title="Candidate" sections={sections}
     workspaces={{ Examinations: AssignedExams }} profile={<MyAcademics candidate />}
     checklist="Before your exam"

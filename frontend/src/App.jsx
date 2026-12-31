@@ -10,9 +10,10 @@ import './App.css'
 const dashboards = { ADMIN: AdminDashboard, EXAMINER: ExaminerDashboard, CANDIDATE: CandidateDashboard }
 
 export default function App() {
-  const [role, setRole] = useState(null)
+  const taking = /^#exam-\d+$/.test(location.hash)
+  const [role, setRole] = useState(taking ? 'CANDIDATE' : null)
   const [user, setUser] = useState(null)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(taking)
 
   useEffect(() => {
     if (!loading) return
@@ -32,6 +33,7 @@ export default function App() {
   }, [loading, role])
 
   function home() {
+    history.replaceState(null, "", location.pathname)
     setRole(null)
     setUser(null)
     window.scrollTo(0, 0)

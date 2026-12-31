@@ -292,3 +292,37 @@ class DraftVersion(models.Model):
         constraints = [
             models.UniqueConstraint(fields=['draft', 'revision'], name='unique_draft_revision'),
         ]
+
+
+class Attempt(models.Model):
+    examination = models.ForeignKey(Examination, on_delete=models.PROTECT)
+    candidate = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    started_at = models.DateTimeField()
+    deadline = models.DateTimeField()
+    submitted_at = models.DateTimeField(null=True)
+    status = models.CharField(max_length=12, default='ACTIVE')
+    reason = models.CharField(max_length=12, blank=True)
+    revision = models.PositiveIntegerField(default=0)
+    current = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['examination', 'candidate'], name='one_exam_attempt')]
+        indexes = [models.Index(fields=['status', 'deadline'])]
+
+
+class PresentedQuestion(models.Model):
+    attempt = models.ForeignKey(Attempt, related_name='items', on_delete=models.CASCADE)
+    question = models.ForeignKey(Question, on_delete=models.PROTECT)
+    position = models.PositiveIntegerField()
+    text = models.TextField()
+    kind = models.CharField(max_length=12)
+    marks = models.DecimalField(max_digits=8, decimal_places=2)
+    options = models.JSONField()
+    selected = models.JSONField(default=list)
+    marked = models.BooleanField(default=False)
+    visited = models.BooleanField(default=False)
+    saved_at = models.DateTimeField(null=True)
+
+    class Meta:
+        ordering = ['position']
+        constraints = [models.UniqueConstraint(fields=['attempt', 'position'], name='unique_attempt_position')]

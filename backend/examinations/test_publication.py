@@ -80,7 +80,7 @@ class PublicationTests(APITestCase):
         self.client.force_authenticate(candidate)
         row, = self.client.get(self.feed).data
         self.assertEqual(row['subject'], 'Drawing')
-        self.assertEqual(set(row), set('id title subject examiner start_time end_time duration_minutes total_marks instructions status'.split()))
+        self.assertEqual(set(row), set('id title subject examiner start_time end_time duration_minutes total_marks instructions status attempt_status question_count auto_submit'.split()))
         for instant, status in [(self.exam.start_time, 'ONGOING'), (self.exam.end_time, 'COMPLETED')]:
             with patch('django.utils.timezone.now', return_value=instant):
                 self.assertEqual(self.client.get(self.feed).data[0]['status'], status)

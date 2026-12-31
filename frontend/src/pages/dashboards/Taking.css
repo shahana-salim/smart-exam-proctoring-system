@@ -1,0 +1,33 @@
+.taking {
+  text-align: left;
+  color: #19334b;
+  width: min(1120px, 94%);
+  margin: 24px auto;
+  overflow-wrap: anywhere;
+}
+.taking header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.taking h1 { font-size:1.6rem; margin:0; }
+.taking h2 { font-size:1.1rem; margin-top:0; }
+.taking strong { font-variant-numeric:tabular-nums; }
+.taking .urgent { color:#b03214; }
+.exam-grid { display:grid; grid-template-columns:minmax(0, 1fr) 300px; gap:20px; align-items:start; }
+.taking section, .taking aside { padding:22px; border:1px solid #d3dfe9; border-radius:16px; }
+.taking label, .taking .prompt { white-space:pre-wrap; }
+.taking label { display:block; padding:14px; background:#f3f7fa; margin-bottom:10px; border-radius:8px; cursor:pointer; }
+.taking label:has(:checked) { background:#deefff; outline:1px solid #1971bd; }
+.taking input { width:18px; height:18px; vertical-align:middle; }
+.taking button, .exam-rules button {
+  background:white; color:#19334b; border:1px solid #adbfce; border-radius:8px;
+  margin:4px; padding:10px; min-width:42px; font:600 15px system-ui; cursor:pointer;
+}
+.taking button:disabled { opacity:.5; cursor:default; }
+.taking button:hover, .taking button[aria-current=true] { outline:2px solid #2865bb; }
+.taking .primary { background:#184f91; color:white; }
+.taking .answered { background:#bcf0d9; }
+.taking .visited { background:#ffe3ad; }
+.taking hr { border:0; border-top:1px solid #dae2eb; margin:20px 0; }
+.exam-rules { max-width:28rem; }
+@media(max-width:800px) {
+  .exam-grid { grid-template-columns:100%; }
+  .taking header { position:sticky; top:0; background:white; padding:10px 0; z-index:1; }
+}

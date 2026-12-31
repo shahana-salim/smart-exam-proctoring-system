@@ -12,8 +12,8 @@ const settings = {
   randomize_questions: 'Question randomization',
   randomize_options: 'Option randomization',
   auto_submit: 'Automatic submission',
-  webcam_monitoring: 'Webcam monitoring',
-  browser_monitoring: 'Browser monitoring',
+  webcam_monitoring: 'Webcam monitoring (configuration only)',
+  browser_monitoring: 'Browser monitoring (configuration only)',
 }
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
 const formatDate = value => new Date(value).toLocaleString(undefined, {
@@ -72,7 +72,7 @@ function DraftForm({ exam, save, cancel, busy, error }) {
     </fieldset>
     <fieldset disabled={busy}>
       <legend>Configuration preferences</legend>
-      <p>Saved for future use only. Monitoring and automated exam controls are inactive.</p>
+      <p>Randomization applies when an attempt starts. Turning off automatic submission adds a manual submission reminder. The deadline always closes the attempt. Monitoring is inactive.</p>
       <div className="draft-grid">
         {Object.entries(settings).map(([key, label]) =>
           <label className="preference" key={key}>
@@ -108,7 +108,7 @@ function Summary({ exam }) {
       <dt>Pass marks</dt><dd>{displayMarks(exam.pass_marks)}
         {!validMarks(exam.pass_marks) && <span className="invalid-mark"> &middot; Edit draft to correct pass marks</span>}
       </dd>
-      <dt>Configuration preferences (inactive)</dt><dd>{selected.join(', ') || 'None selected'}</dd>
+      <dt>Configuration preferences</dt><dd>{selected.join(', ') || 'None selected'}</dd>
     </dl>
   </>
 }

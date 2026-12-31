@@ -12,6 +12,7 @@ from accounts.models import Institution, User
 from accounts.permissions import HasRole
 
 from .models import BankQuestion, CandidateAssignment, Examination, Question
+from .attempts import AttemptActions, expire, Attempt
 from .assignment import authorized, option, roster, change_roster
 from .serializers import (
     BankClassificationSerializer, BankQuestionSerializer, CandidateQuestionSerializer,
@@ -304,14 +305,21 @@ class QuestionViewSet(ExaminerDrafts, viewsets.ViewSet):
         Examination.objects.filter(pk=exam.pk).update(updated_at=timezone.now())
 
 
-class AssignedExamViewSet(viewsets.ReadOnlyModelViewSet):
+class AssignedExamViewSet(AttemptActions, viewsets.ReadOnlyModelViewSet):
     permission_classes = [HasRole]
     allowed_roles = (User.Role.CANDIDATE,)
     serializer_class = AssignedExamSerializer
 
     def get_queryset(self):
+        user = self.request.user
+        attempts = Attempt.objects.filter(candidate=user)
+        if self.action in ('list', 'retrieve'):
+            expire(attempts)
         return Examination.objects.filter(
             institution_id=self.request.user.institution_id, institution__is_active=True,
-            assignments__candidate=self.request.user, assignments__removed_at=None,
+            assignments__candidate=user, assignments__candidate__is_active=True, assignments__removed_at=None,
             published_at__isnull=False, status=Examination.Status.SCHEDULED,
-        ).annotate(total_marks=Sum('questions__marks')).order_by('start_time', 'pk')
+        ).annotate(
+            total_marks=Sum('questions__marks'), question_count=Count('questions'),
+            attempt_status=Subquery(attempts.filter(examination=OuterRef('pk')).values('status')[:1]),
+        ).order_by('start_time', 'pk')

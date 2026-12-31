@@ -220,6 +220,8 @@ def readiness(exam):
 
 
 class AssignedExamSerializer(serializers.ModelSerializer):
+    attempt_status = serializers.CharField(read_only=True, allow_null=True)
+    question_count = serializers.IntegerField(read_only=True)
     status = serializers.CharField(source='lifecycle')
     subject = serializers.CharField(source='publication.subject')
     examiner = serializers.CharField(source='publication.examiner')
@@ -228,4 +230,4 @@ class AssignedExamSerializer(serializers.ModelSerializer):
     class Meta:
         model = Examination
         fields = ['id', 'title', 'subject', 'examiner', 'start_time', 'end_time',
-                  'duration_minutes', 'total_marks', 'instructions', 'status']
+                  'duration_minutes', 'total_marks', 'instructions', 'status', 'attempt_status', 'question_count', 'auto_submit']
