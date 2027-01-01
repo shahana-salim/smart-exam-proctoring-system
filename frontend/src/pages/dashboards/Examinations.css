@@ -47,3 +47,16 @@
 .readiness button { margin: 10px 10px 0 0; }
 .readiness button:disabled { cursor: not-allowed; }
 .drafts .instructions { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.performance-stats, .performance-filters {
+  display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+}
+.performance-stats div { background: #f4f7fc; padding: 12px; border-radius: 10px; color: #536888; font-size: 14px; }
+.performance-stats strong { display: block; font-size: 20px; color: #1b3156; margin-top: 4px; }
+.performance-table { overflow: auto; margin-top: 16px; max-height: 520px; }
+.performance-table table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
+.performance-table th, .performance-table td { padding: 12px; min-width: 90px; border-bottom: 1px solid #dae4ef; overflow-wrap: anywhere; }
+.performance-table th { background: #edf3ff; position: sticky; top: 0; }
+.drafts .answer-review { border-top: 1px solid #dae4ef; padding: 18px 0; overflow-wrap: anywhere; }
+.answer-review p, .answer-review li { white-space: pre-wrap; }
+.answer-review div { margin-top: 12px; font-size: 14px; }

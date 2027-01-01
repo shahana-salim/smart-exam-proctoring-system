@@ -160,7 +160,8 @@ export default function Taking({ exam }) {
   if (paper.status !== 'ACTIVE') return <main className="taking">
     <h1>{paper.title}</h1>
     <h2>{paper.status === 'EXPIRED' ? 'Time Expired' : 'Examination submitted'}</h2>
-    <p>Attempt closed at {new Date(paper.submitted_at).toLocaleString()}. Only saved responses were recorded.</p>{back}
+    <p>Attempt closed at {new Date(paper.submitted_at).toLocaleString()}. Only saved responses were recorded.</p>
+    <p>Results are awaiting examiner review and publication.</p>{back}
   </main>
   const { items, current } = paper
   const item = items[current]

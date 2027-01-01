@@ -10,14 +10,22 @@ from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from .evaluation import try_evaluate
 from .models import Attempt, Examination, PresentedQuestion, Question
 
 rng = SystemRandom()
 
 
+@transaction.atomic
 def expire(query):
-    return query.filter(status='ACTIVE', deadline__lte=timezone.now()).update(
-        status='EXPIRED', submitted_at=F('deadline'), reason='TIME_EXPIRED')
+    due = query.select_for_update().filter(status='ACTIVE', deadline__lte=timezone.now())
+    ids = list(due.order_by('pk').values_list('pk', flat=True))
+    if ids:
+        Attempt.objects.filter(pk__in=ids, status='ACTIVE').update(
+            status='EXPIRED', submitted_at=F('deadline'), reason='TIME_EXPIRED')
+        for pk in ids:
+            try_evaluate(pk)
+    return len(ids)
 
 
 def begin(exam, user, now):
@@ -125,4 +133,6 @@ class AttemptActions:
             attempt.current = item.position
         attempt.revision += 1
         attempt.save()
+        if submit:
+            try_evaluate(attempt.pk)
         return state(attempt)

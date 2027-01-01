@@ -1,3 +1,4 @@
+import Performance from './Performance'
 import MarksInput from './MarksInput'
 import { displayMarks, marksHint, validMarks } from './marks'
 import { useCallback, useEffect, useState } from 'react'
@@ -277,6 +278,7 @@ export default function Examinations({ overview, institution, onManage }) {
               request('POST', exam, { updated_at: exam.updated_at }, 'unpublish/')
           }}>Unpublish</button>}
         </div>
+        {!draft && <Performance key={exam.id} exam={exam} />}
         {draft && <>
         <div className="draft-bar">
           <button disabled={busy} className="save" onClick={() => {

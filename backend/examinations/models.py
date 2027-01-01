@@ -326,3 +326,32 @@ class PresentedQuestion(models.Model):
     class Meta:
         ordering = ['position']
         constraints = [models.UniqueConstraint(fields=['attempt', 'position'], name='unique_attempt_position')]
+
+
+class Evaluation(models.Model):
+    """A completed academic result. Integrity and publication decisions belong in separate records."""
+    attempt = models.OneToOneField(Attempt, on_delete=models.PROTECT)
+    examination = models.ForeignKey(Examination, on_delete=models.PROTECT)
+    candidate = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    identity = models.JSONField()
+    maximum = models.DecimalField(max_digits=16, decimal_places=2)
+    awarded = models.DecimalField(max_digits=16, decimal_places=2)
+    percentage = models.DecimalField(max_digits=5, decimal_places=2)
+    pass_marks = models.DecimalField(max_digits=8, decimal_places=2)
+    provisional_pass = models.BooleanField()
+    correct = models.PositiveIntegerField()
+    incorrect = models.PositiveIntegerField()
+    unanswered = models.PositiveIntegerField()
+    evaluated_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=16, default='EVALUATED')
+    policy = models.CharField(max_length=32, default='exact-match-v1')
+
+
+class QuestionEvaluation(models.Model):
+    evaluation = models.ForeignKey(Evaluation, related_name='results', on_delete=models.PROTECT)
+    item = models.OneToOneField(PresentedQuestion, on_delete=models.PROTECT)
+    correct_ids = models.JSONField()
+    selected_ids = models.JSONField()
+    maximum = models.DecimalField(max_digits=8, decimal_places=2)
+    awarded = models.DecimalField(max_digits=8, decimal_places=2)
+    verdict = models.CharField(max_length=12)

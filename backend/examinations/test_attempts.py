@@ -8,7 +8,7 @@ from . import test_publication
 from .models import AnswerKey, Attempt, Examination, Question
 
 
-class AttemptTests(APITestCase):
+class AttemptFixture:
     base = test_publication.PublicationTests
     fixtures_base = base.fixtures_base
     link, change, enroll = base.link, base.change, base.enroll
@@ -37,6 +37,8 @@ class AttemptTests(APITestCase):
     def save(self, **data):
         return self.client.post(self.path + 'progress/', data, format='json')
 
+
+class AttemptTests(AttemptFixture, APITestCase):
     def test_access(self):
         self.now -= timedelta(seconds=1)
         self.assertEqual(self.start().status_code, 403)

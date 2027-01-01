@@ -12,6 +12,7 @@ from accounts.models import Institution, User
 from accounts.permissions import HasRole
 
 from .models import BankQuestion, CandidateAssignment, Examination, Question
+from .performance import PerformanceActions
 from .attempts import AttemptActions, expire, Attempt
 from .assignment import authorized, option, roster, change_roster
 from .serializers import (
@@ -73,7 +74,7 @@ def question_data(item, key):
     }
 
 
-class ExaminationViewSet(ExaminerDrafts, viewsets.ModelViewSet):
+class ExaminationViewSet(PerformanceActions, ExaminerDrafts, viewsets.ModelViewSet):
     serializer_class = ExaminationSerializer
 
     def get_queryset(self):

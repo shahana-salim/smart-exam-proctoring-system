@@ -18,8 +18,10 @@ function ExamAction({ row }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const href = '#exam-' + row.id
-  if (row.attempt_status === 'SUBMITTED') return <strong>Submitted</strong>
-  if (row.attempt_status === 'EXPIRED') return <strong>Time Expired</strong>
+  if (['SUBMITTED', 'EXPIRED'].includes(row.attempt_status)) return <div>
+    <strong>{row.attempt_status === 'SUBMITTED' ? 'Submitted' : 'Time Expired'}</strong>
+    <small>Results are awaiting examiner review and publication.</small>
+  </div>
   if (row.attempt_status === 'ACTIVE') return <a href={href}>Resume Examination</a>
   if (row.status !== 'ONGOING') return <span>Not Attempted</span>
 
