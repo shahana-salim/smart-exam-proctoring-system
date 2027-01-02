@@ -31,3 +31,8 @@
   .exam-grid { grid-template-columns:100%; }
   .taking header { position:sticky; top:0; background:white; padding:10px 0; z-index:1; }
 }
+
+.webcam { display:flex; gap:16px; align-items:center; flex-wrap:wrap; padding:10px; margin:12px 0;
+  background:#f3f7fa; border-radius:12px; font-size:.92rem; }
+.webcam video { width:136px; height:102px; background:#17283a; border-radius:8px; transform:scaleX(-1); }
+.webcam > div { flex:1 1 170px; }

@@ -15,22 +15,46 @@ const statuses = {
 const date = value => value ? new Date(value).toLocaleString() : '?'
 const score = row => displayMarks(row.awarded) + ' / ' + displayMarks(row.maximum)
 
+const observations = {
+  NO_FACE: 'No face detected', MULTIPLE: 'Multiple faces', DEVIATION: 'Sustained head deviation',
+  REPEATED: 'Repeated head movements', CAMERA: 'Camera interruption', MODEL: 'Detector interruption',
+}
+
+function ProctoringEvents({ rows }) {
+  return <section className="answer-review">
+    <h3>Proctoring Events ({rows.length})</h3>
+    <p>These browser reports may be incomplete or altered. Observations do not establish a violation
+      and have no effect on academic scores.</p>
+    <p>{Object.entries(observations).map(([kind, name]) =>
+      name + ' (' + rows.filter(row => row.kind === kind).length + ')').join(' / ')}</p>
+    <ol>{rows.map(row => <li key={row.id}>
+      <strong>{row.technical ? 'Technical interruption' : 'Observation'} &middot; {observations[row.kind]}</strong>
+      <div>{date(row.started_at)} &ndash; {date(row.ended_at)} ({row.duration_ms / 1000} s)</div>
+      <small>{row.kind === 'MULTIPLE' ? '2 or more faces' :
+        Object.entries(row.metadata).map(([key, value]) =>
+          key + ' ' + value + (['yaw', 'pitch'].includes(key) ? ' degrees' : '')).join(', ')}
+        {row.confidence != null && ' confidence ' + row.confidence}</small>
+    </li>)}</ol>
+  </section>
+}
+
 function Review({ data, close }) {
   const row = data.candidate
   return <>
     <div className="draft-bar">
-      <h2>{row.name} ? {row.roll} ? {row.batch}</h2>
+      <h2>{row.name} &middot; {row.roll} &middot; {row.batch}</h2>
       <button onClick={close}>Back to performance</button>
     </div>
-    <strong>{data.title} ? {data.subject}</strong>
-    <p>{statuses[row.status]} ? {date(row.started_at)} ? {date(row.submitted_at)}</p>
+    <strong>{data.title} &middot; {data.subject}</strong>
+    <p>{statuses[row.status]} &middot; {date(row.started_at)} &middot; {date(row.submitted_at)}</p>
     <div className="draft-note">
-      <strong>{score(row)} ({row.percentage}%) ? Provisional {row.outcome.toLowerCase()}</strong>
-      <p>{data.correct} correct ? {data.incorrect} incorrect ? {data.unanswered} unanswered</p>
-      <small>Pass marks {displayMarks(data.pass_marks)} ? Evaluated {date(data.evaluated_at)} ? {data.policy}</small>
+      <strong>{score(row)} ({row.percentage}%) &middot; Provisional {row.outcome.toLowerCase()}</strong>
+      <p>{data.correct} correct &middot; {data.incorrect} incorrect &middot; {data.unanswered} unanswered</p>
+      <small>Pass marks {displayMarks(data.pass_marks)} &middot; Evaluated {date(data.evaluated_at)} &middot; {data.policy}</small>
     </div>
+    {data.monitoring && <ProctoringEvents rows={data.monitoring} />}
     {data.questions.map((item, index) => <section key={index} className="answer-review">
-      <strong>Question {index + 1} ? {item.verdict} ? {score(item)} marks</strong>
+      <strong>Question {index + 1} &middot; {item.verdict} &middot; {score(item)} marks</strong>
       <p>{item.text}</p>
       {['selected', 'correct'].map(key => <div key={key}>
         <b>{key === 'selected' ? 'Candidate answers' : 'Correct answers'}</b>

@@ -43,7 +43,11 @@ function ExamAction({ row }) {
     <p>{row.auto_submit ? 'Saved answers submit automatically at expiry.' :
       'Submit manually before time runs out. At expiry your attempt closes with saved answers only.'}</p>
     {error && <p role="alert">{error}</p>}
-    <button disabled={busy} onClick={start}>Confirm start</button>
+    {row.webcam_monitoring ? <>
+      <p>Webcam required. Face count and head position are checked locally.
+        Only event details are shared. No audio or video is recorded.</p>
+      <a href={href}>Check webcam</a>
+    </> : <button disabled={busy} onClick={start}>Confirm start</button>}
     <button disabled={busy} onClick={() => setConfirm(false)}>Cancel</button>
   </div>
 }

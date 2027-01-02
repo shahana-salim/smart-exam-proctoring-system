@@ -10,6 +10,7 @@ from rest_framework import serializers
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from proctoring.views import record_event
 from .evaluation import try_evaluate
 from .models import Attempt, Examination, PresentedQuestion, Question
 
@@ -49,7 +50,7 @@ def begin(exam, user, now):
 
 
 def state(attempt, full=False):
-    data = dict(id=attempt.pk, title=attempt.examination.title, status=attempt.status,
+    data = dict(webcam_monitoring=attempt.examination.webcam_monitoring, id=attempt.pk, title=attempt.examination.title, status=attempt.status,
                 reason=attempt.reason, submitted_at=attempt.submitted_at, deadline=attempt.deadline,
                 current=attempt.current, revision=attempt.revision, auto_submit=attempt.examination.auto_submit)
     if full and attempt.status == 'ACTIVE':
@@ -65,6 +66,14 @@ class Change(serializers.Serializer):
 
 
 class AttemptActions:
+    @action(detail=True, methods=['post'])
+    @transaction.atomic
+    def events(self, request, pk=None):
+        exam = self.get_object()
+        attempt = get_object_or_404(Attempt.objects.select_for_update(), examination=exam,
+                                    candidate=request.user)
+        return record_event(attempt, exam, request.data)
+
     @action(detail=True, methods=['get', 'post'])
     @transaction.atomic
     def attempt(self, request, pk=None):
@@ -81,6 +90,12 @@ class AttemptActions:
         if not attempt:
             if now >= exam.end_time:
                 return Response({'detail': 'Examination closed.'}, status=403)
+            if exam.webcam_monitoring:
+                if request.method == 'GET':
+                    return Response(dict(status='READINESS', title=exam.title, webcam_monitoring=True,
+                                         auto_submit=exam.auto_submit), headers={'Cache-Control': 'no-store'})
+                if request.data.get('camera_ready') is not True:
+                    raise serializers.ValidationError('Complete webcam readiness first.')
             if request.method != 'POST' or request.data.get('confirm') is not True:
                 return Response({'detail': 'Confirm start on the dashboard.'}, status=400)
             attempt = begin(exam, request.user, now)

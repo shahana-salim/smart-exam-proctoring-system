@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../api'
+import Monitor from '../../proctoring/Monitor'
 import './Taking.css'
 
 function session(exam, render) {
   const base = 'assigned-examinations/' + exam + '/'
-  let paper, key, end, lastSync, stopped, busy, confirming, submitting, conflict
+  let readiness, paper, key, end, lastSync, stopped, busy, confirming, submitting, conflict
   let queue = []
   let nextRetry = 0
   let message = 'Opening examination...'
   const remaining = () => Math.max(0, Math.ceil((end - performance.now()) / 1000))
   function draw() {
-    if (!stopped) render({ paper: paper && { ...paper, items: paper.items?.map(item => ({ ...item })) }, seconds: remaining(), message, confirming, submitting,
+    if (!stopped) render({ readiness, busy, start: () => sync(true), paper: paper && { ...paper, items: paper.items?.map(item => ({ ...item })) }, seconds: remaining(), message, confirming, submitting,
       pending: queue.length, conflict, visit, submit, review, retry })
   }
   function apply(change) {
@@ -41,6 +42,7 @@ function session(exam, render) {
   }
   function submit() {
     if (queue.length || conflict || submitting) return
+    if (paper.webcam_monitoring) window.dispatchEvent(new Event('attempt-submitting'))
     submitting = true
     draw()
     sync()
@@ -52,22 +54,32 @@ function session(exam, render) {
       location.reload()
     } else sync()
   }
-  async function sync() {
+  async function sync(starting = false) {
+    if (readiness && starting !== true) return
     if (busy || stopped || (paper && paper.status !== 'ACTIVE')) return
     busy = true
+    if (readiness) draw()
     try {
       do {
         const start = performance.now()
         const writing = paper && remaining() && !conflict && (queue.length || submitting)
         const data = writing && { revision: paper.revision, ...(queue[0] || { submit: true }) }
         const result = await api(base + (writing ? 'progress/' : 'attempt/'), {
-          method: writing ? 'POST' : 'GET', data: data || undefined, signal: AbortSignal.timeout(10000),
+          method: writing || readiness ? 'POST' : 'GET',
+          data: readiness ? { confirm: true, camera_ready: true } : data || undefined, signal: AbortSignal.timeout(10000),
         })
         if (stopped) return
+        if (result.status === 'READINESS') {
+          readiness = result
+          message = ''
+          break
+        }
+        readiness = null
         lastSync = performance.now()
         end = start + Date.parse(result.deadline) - Date.parse(result.server_time)
         if (result.status !== 'ACTIVE') {
           paper = result
+          try { sessionStorage.removeItem('webcam-events-' + paper.id) } catch { /* unavailable */ }
           queue = []
           submitting = false
           if (key) persist()
@@ -97,6 +109,13 @@ function session(exam, render) {
         draw()
       } while (!conflict && remaining() && (queue.length || submitting))
     } catch (error) {
+      if (readiness && !error.status && !stopped) {
+        // A start request can succeed even when the response is lost.
+        readiness = null
+        message = 'Checking whether your examination started...'
+        nextRetry = 0
+        return
+      }
       submitting = false
       nextRetry = performance.now() + 4000
       if (error.status === 409) {
@@ -133,7 +152,7 @@ function session(exam, render) {
     }
   }
   const timer = setInterval(() => {
-    if (paper && paper.status !== 'ACTIVE') return
+    if (readiness || (paper && paper.status !== 'ACTIVE')) return
     draw()
     if (performance.now() >= nextRetry && (!paper || !remaining() ||
       (queue.length && !conflict) || performance.now() - lastSync > 15000)) sync()
@@ -156,7 +175,22 @@ export default function Taking({ exam }) {
   useEffect(() => session(exam, render), [exam])
   const { paper, seconds, message, visit, review, confirming, submit, submitting, pending, conflict, retry } = view
   const back = <a href="#">Return to dashboard</a>
-  if (!paper) return <main className="taking"><p>{message}</p>{back}</main>
+  const { readiness } = view
+  if (!paper && !readiness) return <main className="taking"><p>{message}</p>{back}</main>
+  const info = readiness || paper
+  const monitor = info.webcam_monitoring && (readiness || seconds > 0) && (readiness || paper.status === 'ACTIVE')
+    ? <Monitor key="webcam" exam={exam} attempt={paper?.id} serverTime={paper?.server_time}
+      start={view.start} busy={view.busy} /> : null
+  if (readiness) return <main className="taking">
+    <h1>{info.title}</h1>
+    <p>Webcam check &middot; Your attempt timer starts only after you confirm.
+      The scheduled closing time still applies.</p>
+    <p>Keep one face in view. Face count and head position are processed locally.
+      Only observations and technical interruptions are reported. No audio or video is recorded.</p>
+    {monitor}
+    {message && <p role="alert">{message}</p>}
+    {back}
+  </main>
   if (paper.status !== 'ACTIVE') return <main className="taking">
     <h1>{paper.title}</h1>
     <h2>{paper.status === 'EXPIRED' ? 'Time Expired' : 'Examination submitted'}</h2>
@@ -178,6 +212,7 @@ export default function Taking({ exam }) {
         {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')} remaining
       </strong>
     </header>
+    {monitor}
     {!paper.auto_submit && seconds > 0 && seconds <= 300 && !confirming &&
       <p className="urgent">Submit manually before time runs out. <button onClick={() => review(true)}>Review submission</button></p>}
     <p role="status">{conflict ? 'Another request changed this attempt. Local changes cannot be saved safely.' : message}

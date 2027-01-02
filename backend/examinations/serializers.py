@@ -230,4 +230,4 @@ class AssignedExamSerializer(serializers.ModelSerializer):
     class Meta:
         model = Examination
         fields = ['id', 'title', 'subject', 'examiner', 'start_time', 'end_time',
-                  'duration_minutes', 'total_marks', 'instructions', 'status', 'attempt_status', 'question_count', 'auto_submit']
+                  'duration_minutes', 'total_marks', 'instructions', 'status', 'attempt_status', 'question_count', 'auto_submit', 'webcam_monitoring']

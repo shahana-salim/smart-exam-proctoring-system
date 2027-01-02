@@ -70,6 +70,9 @@ class PerformanceActions:
                 verdict=row.verdict, selected=[o['text'] for o in options if o['id'] in row.selected_ids],
                 correct=[o['text'] for o in options if o['id'] in row.correct_ids]))
         return Response(dict(
+            monitoring=list(attempt.events.order_by('started_at', 'pk').values(
+                'id', 'kind', 'started_at', 'ended_at', 'duration_ms', 'technical',
+                'confidence', 'metadata', 'received_at')) if exam.webcam_monitoring else None,
             title=exam.title, subject=exam.publication['subject'],
             candidate=candidate_row(exam, assignment, attempt, True), questions=questions,
             evaluated_at=result.evaluated_at, policy=result.policy, pass_marks=str(result.pass_marks),

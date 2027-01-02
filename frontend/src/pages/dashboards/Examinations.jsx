@@ -13,7 +13,7 @@ const settings = {
   randomize_questions: 'Question randomization',
   randomize_options: 'Option randomization',
   auto_submit: 'Automatic submission',
-  webcam_monitoring: 'Webcam monitoring (configuration only)',
+  webcam_monitoring: 'Webcam monitoring',
   browser_monitoring: 'Browser monitoring (configuration only)',
 }
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
